@@ -1,0 +1,25 @@
+/* Loaded on every admin screen: the upgrade link and the unread dot in the menu. */
+#adminmenu .crforms-upgrade-link {
+	color: #4ade80;
+	font-weight: 600;
+}
+
+/* Sits on the corner of the menu icon, so it takes no room next to the name. */
+#adminmenu .toplevel_page_craftroq-forms {
+	position: relative;
+}
+
+#adminmenu .crforms-menu-dot {
+	position: absolute;
+	top: 7px;
+	left: 24px;
+	width: 8px;
+	height: 8px;
+	border: 2px solid #1d2327;
+	border-radius: 50%;
+	background: #d63638;
+}
+
+#adminmenu .wp-has-current-submenu .crforms-menu-dot {
+	border-color: #2271b1;
+}

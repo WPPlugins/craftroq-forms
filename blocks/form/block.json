@@ -1,0 +1,35 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "craftroq-forms/form",
+	"title": "CraftRoq Form",
+	"category": "widgets",
+	"icon": "feedback",
+	"description": "Embed a form built with CraftRoq Forms.",
+	"keywords": [ "form", "contact", "survey", "cf forms" ],
+	"textdomain": "craftroq-forms",
+	"attributes": {
+		"formId": {
+			"type": "integer",
+			"default": 0
+		},
+		"showTitle": {
+			"type": "boolean",
+			"default": false
+		},
+		"showDescription": {
+			"type": "boolean",
+			"default": false
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"spacing": {
+			"margin": true,
+			"padding": true
+		}
+	},
+	"editorScript": "crforms-block-editor",
+	"style": "crforms"
+}

@@ -1,0 +1,36 @@
+/* The form preview page for managers (?crforms_preview=ID). */
+body.crforms-preview {
+	margin: 0;
+	background: #f0f0f1;
+}
+
+.crforms-preview-bar {
+	display: flex;
+	gap: 16px;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10px 20px;
+	background: #1d2327;
+	color: #fff;
+	font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.crforms-preview-bar a {
+	color: #72aee6;
+}
+
+.crforms-preview-main {
+	max-width: 760px;
+	margin: 40px auto;
+	padding: 32px;
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 800px) {
+	.crforms-preview-main {
+		margin: 16px;
+		padding: 20px;
+	}
+}
