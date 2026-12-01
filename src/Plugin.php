@@ -111,6 +111,7 @@ final class Plugin {
 		( new Retention( $this->entries, $this->settings ) )->register();
 		( new Privacy( $this ) )->register();
 		( new Drafts\SaveResume( $this ) )->register();
+		( new Spam\SiteCaptcha( $this ) )->register();
 
 		add_action(
 			'rest_api_init',

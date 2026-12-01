@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Installer {
 
-	public const DB_VERSION = '2';
+	public const DB_VERSION = '4';
 	public const OPTION     = 'crforms_db_version';
 
 	/**
@@ -100,6 +100,8 @@ final class Installer {
 			) $charset;"
 		);
 
+		( new Settings() )->upgrade_secrets();
+		Uploads\Uploads::protect_existing();
 		update_option( self::OPTION, self::DB_VERSION );
 		add_option( Admin\ReviewNotice::INSTALLED_OPTION, time(), '', false );
 	}

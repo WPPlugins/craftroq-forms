@@ -22,9 +22,14 @@ final class Settings {
 	public const OPTION = 'crforms_settings';
 
 	/**
+	 * Prefix of encrypted values in the current format.
+	 */
+	private const PREFIX = 'enc2:';
+
+	/**
 	 * Settings stored encrypted.
 	 */
-	private const ENCRYPTED = array( 'smtp_password' );
+	private const ENCRYPTED = array( 'smtp_password', 'recaptcha_secret_key', 'hcaptcha_secret_key', 'turnstile_secret_key' );
 
 	/**
 	 * Cached option value.
@@ -40,34 +45,44 @@ final class Settings {
 	 */
 	public function defaults(): array {
 		$defaults = array(
-			'load_css'               => true,
-			'currency'               => 'USD',
-			'from_name'              => '',
-			'from_email'             => '',
-			'mailer'                 => 'php',
-			'smtp_preset'            => 'custom',
-			'smtp_host'              => '',
-			'smtp_port'              => 587,
-			'smtp_encryption'        => 'tls',
-			'smtp_autotls'           => true,
-			'smtp_auth'              => true,
-			'smtp_username'          => '',
-			'smtp_password'          => '',
-			'smtp_all_mail'          => true,
-			'force_from'             => false,
-			'email_log'              => true,
-			'captcha_provider'       => 'none',
-			'recaptcha_site_key'     => '',
-			'recaptcha_secret_key'   => '',
-			'recaptcha_v3_threshold' => 0.5,
-			'hcaptcha_site_key'      => '',
-			'hcaptcha_secret_key'    => '',
-			'turnstile_site_key'     => '',
-			'turnstile_secret_key'   => '',
-			'store_ip'               => true,
-			'store_user_agent'       => true,
-			'retention_days'         => 0,
-			'delete_data'            => false,
+			'load_css'                    => true,
+			'currency'                    => 'USD',
+			'from_name'                   => '',
+			'from_email'                  => '',
+			'mailer'                      => 'php',
+			'smtp_preset'                 => 'custom',
+			'smtp_host'                   => '',
+			'smtp_port'                   => 587,
+			'smtp_encryption'             => 'tls',
+			'smtp_autotls'                => true,
+			'smtp_auth'                   => true,
+			'smtp_username'               => '',
+			'smtp_password'               => '',
+			'smtp_all_mail'               => true,
+			'force_from'                  => false,
+			'email_log'                   => true,
+			'captcha_provider'            => 'none',
+			'recaptcha_site_key'          => '',
+			'recaptcha_secret_key'        => '',
+			'recaptcha_v3_threshold'      => 0.5,
+			'hcaptcha_site_key'           => '',
+			'hcaptcha_secret_key'         => '',
+			'turnstile_site_key'          => '',
+			'turnstile_secret_key'        => '',
+			'captcha_on_login'            => false,
+			'captcha_on_register'         => false,
+			'captcha_on_lostpassword'     => false,
+			'captcha_on_comments'         => false,
+			'captcha_on_woo_login'        => false,
+			'captcha_on_woo_register'     => false,
+			'captcha_on_woo_lostpassword' => false,
+			'captcha_on_woo_checkout'     => false,
+			'captcha_skip_logged_in'      => true,
+			'captcha_block_xmlrpc'        => false,
+			'store_ip'                    => true,
+			'store_user_agent'            => true,
+			'retention_days'              => 0,
+			'delete_data'                 => false,
 		);
 
 		/**
@@ -221,6 +236,69 @@ final class Settings {
 			$presets[ $key ] = $preset['label'];
 		}
 
+		$any_captcha = array( 'captcha_provider' => array( 'recaptcha_v2', 'recaptcha_v3', 'hcaptcha', 'turnstile' ) );
+		$site        = array(
+			'captcha_on_login'        => array(
+				'type'        => 'checkbox',
+				'label'       => __( 'Protect the WordPress login form', 'craftroq-forms' ),
+				'description' => __( 'Also use the CAPTCHA outside your forms. If a wrong key ever locks you out, add define( \'CRFORMS_DISABLE_SITE_CAPTCHA\', true ); to wp-config.php.', 'craftroq-forms' ),
+				'show'        => $any_captcha,
+			),
+			'captcha_block_xmlrpc'    => array(
+				'type'        => 'checkbox',
+				'label'       => __( 'Turn off XML-RPC while the login form is protected', 'craftroq-forms' ),
+				'description' => __( 'XML-RPC logins cannot show a CAPTCHA, so bots use them to guess passwords. Leave this off if you use the WordPress mobile app or a service such as Jetpack that needs XML-RPC.', 'craftroq-forms' ),
+				'show'        => $any_captcha,
+			),
+			'captcha_on_register'     => array(
+				'type'  => 'checkbox',
+				'label' => __( 'Protect the WordPress registration form', 'craftroq-forms' ),
+				'show'  => $any_captcha,
+			),
+			'captcha_on_lostpassword' => array(
+				'type'  => 'checkbox',
+				'label' => __( 'Protect the WordPress lost password form', 'craftroq-forms' ),
+				'show'  => $any_captcha,
+			),
+			'captcha_on_comments'     => array(
+				'type'  => 'checkbox',
+				'label' => __( 'Protect comment forms', 'craftroq-forms' ),
+				'show'  => $any_captcha,
+			),
+		);
+
+		if ( class_exists( 'WooCommerce' ) ) {
+			$site += array(
+				'captcha_on_woo_login'        => array(
+					'type'  => 'checkbox',
+					'label' => __( 'Protect the WooCommerce login form', 'craftroq-forms' ),
+					'show'  => $any_captcha,
+				),
+				'captcha_on_woo_register'     => array(
+					'type'  => 'checkbox',
+					'label' => __( 'Protect the WooCommerce registration form', 'craftroq-forms' ),
+					'show'  => $any_captcha,
+				),
+				'captcha_on_woo_lostpassword' => array(
+					'type'  => 'checkbox',
+					'label' => __( 'Protect the WooCommerce lost password form', 'craftroq-forms' ),
+					'show'  => $any_captcha,
+				),
+				'captcha_on_woo_checkout'     => array(
+					'type'        => 'checkbox',
+					'label'       => __( 'Protect the WooCommerce checkout', 'craftroq-forms' ),
+					'description' => __( 'Works with the classic checkout (the [woocommerce_checkout] shortcode), not the Checkout block.', 'craftroq-forms' ),
+					'show'        => $any_captcha,
+				),
+			);
+		}
+
+		$site['captcha_skip_logged_in'] = array(
+			'type'  => 'checkbox',
+			'label' => __( 'Skip the CAPTCHA on comments and checkout for logged-in users', 'craftroq-forms' ),
+			'show'  => $any_captcha,
+		);
+
 		$schema = array(
 			'general' => array(
 				'label'  => __( 'General', 'craftroq-forms' ),
@@ -351,7 +429,7 @@ final class Settings {
 			'spam'    => array(
 				'label'  => __( 'Spam protection', 'craftroq-forms' ),
 				'icon'   => 'shield',
-				'intro'  => __( 'Every form has a hidden honeypot and a submit-time check. Add a CAPTCHA here for stronger protection, then switch it on in each form\'s settings.', 'craftroq-forms' ),
+				'intro'  => __( 'Every form has a hidden honeypot and a submit-time check. Add a CAPTCHA here for stronger protection, then switch it on in each form\'s settings, and below for your login, registration, comment and shop forms.', 'craftroq-forms' ),
 				'fields' => array(
 					'captcha_provider'       => array(
 						'type'    => 'select',
@@ -403,7 +481,7 @@ final class Settings {
 						'label' => __( 'Turnstile secret key', 'craftroq-forms' ),
 						'show'  => array( 'captcha_provider' => array( 'turnstile' ) ),
 					),
-				),
+				) + $site,
 			),
 			'privacy' => array(
 				'label'  => __( 'Privacy & data', 'craftroq-forms' ),
@@ -482,8 +560,45 @@ final class Settings {
 			$values[ $key ] = in_array( $key, self::encrypted_keys(), true ) ? self::encrypt( (string) $clean ) : $clean;
 		}
 
-		update_option( self::OPTION, $values );
+		update_option( self::OPTION, $this->encrypt_secrets( $values ) );
 		$this->values = null;
+	}
+
+	/**
+	 * Re-encrypts saved secrets in the current format. Runs on upgrade, so
+	 * secrets saved in plain text or the older format are protected.
+	 */
+	public function upgrade_secrets(): void {
+		$stored = get_option( self::OPTION, array() );
+
+		if ( ! is_array( $stored ) || array() === $stored ) {
+			return;
+		}
+
+		$upgraded = $this->encrypt_secrets( $stored );
+
+		if ( $upgraded !== $stored ) {
+			update_option( self::OPTION, $upgraded );
+			$this->values = null;
+		}
+	}
+
+	/**
+	 * Encrypts every secret that is not yet in the current format.
+	 *
+	 * @param array<string, mixed> $values Settings.
+	 * @return array<string, mixed>
+	 */
+	private function encrypt_secrets( array $values ): array {
+		foreach ( self::encrypted_keys() as $key ) {
+			$value = (string) ( $values[ $key ] ?? '' );
+
+			if ( '' !== $value && ! str_starts_with( $value, self::PREFIX ) ) {
+				$values[ $key ] = self::encrypt( self::decrypt( $value ) );
+			}
+		}
+
+		return $values;
 	}
 
 	/**
@@ -557,6 +672,13 @@ final class Settings {
 	}
 
 	/**
+	 * Key for the integrity check, kept apart from the encryption key.
+	 */
+	private static function mac_key(): string {
+		return hash( 'sha256', wp_salt( 'auth' ) . 'crforms-mac', true );
+	}
+
+	/**
 	 * Encrypts a secret. Falls back to plain text without OpenSSL.
 	 *
 	 * @param string $plain Plain value.
@@ -569,8 +691,14 @@ final class Settings {
 		$iv     = random_bytes( 16 );
 		$cipher = openssl_encrypt( $plain, 'aes-256-ctr', self::key(), OPENSSL_RAW_DATA, $iv );
 
+		if ( false === $cipher ) {
+			return $plain;
+		}
+
+		$mac = hash_hmac( 'sha256', $iv . $cipher, self::mac_key(), true );
+
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Storing binary ciphertext.
-		return false === $cipher ? $plain : 'enc:' . base64_encode( $iv . $cipher );
+		return self::PREFIX . base64_encode( $iv . $mac . $cipher );
 	}
 
 	/**
@@ -579,6 +707,10 @@ final class Settings {
 	 * @param string $stored Stored value.
 	 */
 	public static function decrypt( string $stored ): string {
+		if ( str_starts_with( $stored, self::PREFIX ) ) {
+			return self::decrypt_v2( substr( $stored, strlen( self::PREFIX ) ) );
+		}
+
 		if ( ! str_starts_with( $stored, 'enc:' ) || ! function_exists( 'openssl_decrypt' ) ) {
 			return $stored;
 		}
@@ -591,6 +723,34 @@ final class Settings {
 		}
 
 		$plain = openssl_decrypt( substr( $raw, 16 ), 'aes-256-ctr', self::key(), OPENSSL_RAW_DATA, substr( $raw, 0, 16 ) );
+
+		return false === $plain ? '' : $plain;
+	}
+
+	/**
+	 * Decrypts the current format: IV, HMAC, ciphertext. A value whose HMAC
+	 * does not match, e.g. after the site's salts change, reads as no secret
+	 * rather than as garbage.
+	 *
+	 * @param string $encoded Base64 data after the prefix.
+	 */
+	private static function decrypt_v2( string $encoded ): string {
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Reading binary ciphertext.
+		$raw = base64_decode( $encoded, true );
+
+		if ( false === $raw || strlen( $raw ) < 49 || ! function_exists( 'openssl_decrypt' ) ) {
+			return '';
+		}
+
+		$iv     = substr( $raw, 0, 16 );
+		$mac    = substr( $raw, 16, 32 );
+		$cipher = substr( $raw, 48 );
+
+		if ( ! hash_equals( hash_hmac( 'sha256', $iv . $cipher, self::mac_key(), true ), $mac ) ) {
+			return '';
+		}
+
+		$plain = openssl_decrypt( $cipher, 'aes-256-ctr', self::key(), OPENSSL_RAW_DATA, $iv );
 
 		return false === $plain ? '' : $plain;
 	}

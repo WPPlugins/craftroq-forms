@@ -80,8 +80,10 @@ final class Captcha {
 
 	/**
 	 * Enqueues the provider's script.
+	 *
+	 * @param string $after Handle of the script that renders the widgets, loaded first.
 	 */
-	public function enqueue(): void {
+	public function enqueue( string $after = 'crforms' ): void {
 		$provider = $this->provider();
 
 		if ( 'none' === $provider ) {
@@ -94,7 +96,17 @@ final class Captcha {
 		}
 
 		// Third-party scripts carry no version; a query string would break their caching.
-		wp_enqueue_script( 'crforms-captcha', $src, array( 'crforms' ), null, array( 'in_footer' => true ) ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
+		if ( wp_script_is( 'crforms-captcha', 'registered' ) ) {
+			// Registered already for the other renderer: make sure this one loads first as well.
+			$script = wp_scripts()->registered['crforms-captcha'];
+			if ( ! in_array( $after, $script->deps, true ) ) {
+				$script->deps[] = $after;
+			}
+			wp_enqueue_script( 'crforms-captcha' );
+			return;
+		}
+
+		wp_enqueue_script( 'crforms-captcha', $src, array( $after ), null, array( 'in_footer' => true ) ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
 	}
 
 	/**
@@ -113,11 +125,12 @@ final class Captcha {
 	/**
 	 * Checks the token sent with a submission.
 	 *
-	 * @param array<string, mixed> $post Unslashed POST data.
-	 * @param string               $ip   Visitor IP.
+	 * @param array<string, mixed> $post   Unslashed POST data.
+	 * @param string               $ip     Visitor IP.
+	 * @param string               $action reCAPTCHA v3 action the token must have been issued for.
 	 * @return true|\WP_Error
 	 */
-	public function verify( array $post, string $ip ): bool|\WP_Error {
+	public function verify( array $post, string $ip, string $action = 'submit' ): bool|\WP_Error {
 		$provider = $this->provider();
 
 		if ( 'none' === $provider ) {
@@ -154,6 +167,15 @@ final class Captcha {
 			return $failed;
 		}
 
+		// A token solved on another site that uses the same keys must not pass here.
+		if ( ! $this->is_test_key( $provider ) && ! $this->hostname_matches( (string) ( $result['hostname'] ?? '' ) ) ) {
+			return $failed;
+		}
+
+		if ( 'recaptcha_v3' === $provider && isset( $result['action'] ) && $action !== $result['action'] ) {
+			return $failed;
+		}
+
 		if ( 'recaptcha_v3' === $provider ) {
 			$threshold = (float) $this->settings->get( 'recaptcha_v3_threshold' );
 			if ( (float) ( $result['score'] ?? 0 ) < $threshold ) {
@@ -162,6 +184,49 @@ final class Captcha {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether the site key is one of the providers' published test keys,
+	 * which always pass and report a placeholder hostname.
+	 *
+	 * @param string $provider Provider.
+	 */
+	private function is_test_key( string $provider ): bool {
+		$key = $this->site_key( $provider );
+
+		return '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI' === $key
+			|| (bool) preg_match( '/^(?:[12]0000000-ffff-ffff-ffff-0000000000\d\d|[123]x0{20}[A-Z]{2})$/', $key );
+	}
+
+	/**
+	 * Whether the hostname a CAPTCHA was solved on belongs to this site.
+	 * Providers leave it empty when domain checks are off for the key or for
+	 * test keys, which is accepted.
+	 *
+	 * @param string $hostname Hostname reported by the provider.
+	 */
+	private function hostname_matches( string $hostname ): bool {
+		if ( '' === $hostname ) {
+			return true;
+		}
+
+		$hosts = array_filter(
+			array(
+				(string) wp_parse_url( home_url(), PHP_URL_HOST ),
+				(string) wp_parse_url( site_url(), PHP_URL_HOST ),
+			)
+		);
+
+		/**
+		 * Filters the hostnames a CAPTCHA may be solved on, e.g. for a site
+		 * served on several domains.
+		 *
+		 * @param string[] $hosts Hostnames.
+		 */
+		$hosts = array_map( 'strtolower', (array) apply_filters( 'crforms_captcha_hostnames', array_values( array_unique( $hosts ) ) ) );
+
+		return in_array( strtolower( $hostname ), $hosts, true );
 	}
 
 	/**

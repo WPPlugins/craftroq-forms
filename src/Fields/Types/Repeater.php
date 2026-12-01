@@ -171,14 +171,25 @@ final class Repeater extends FieldType {
 	 */
 	private function columns( array $field ): array {
 		$columns = array();
+		$seen    = array();
 
 		foreach ( (array) ( $field['columns'] ?? array() ) as $column ) {
 			if ( ! is_array( $column ) ) {
 				continue;
 			}
-			$type      = in_array( $column['type'] ?? '', self::TYPES, true ) ? (string) $column['type'] : 'text';
+			$type  = in_array( $column['type'] ?? '', self::TYPES, true ) ? (string) $column['type'] : 'text';
+			$label = '' !== trim( (string) ( $column['label'] ?? '' ) ) ? trim( (string) $column['label'] ) : __( 'Column', 'craftroq-forms' );
+
+			// Saved rows are keyed by label, so two columns with the same label would overwrite each other.
+			$base   = $label;
+			$number = 1;
+			while ( isset( $seen[ mb_strtolower( $label ) ] ) ) {
+				$label = $base . ' (' . ( ++$number ) . ')';
+			}
+			$seen[ mb_strtolower( $label ) ] = true;
+
 			$columns[] = array(
-				'label'    => '' !== (string) ( $column['label'] ?? '' ) ? (string) $column['label'] : __( 'Column', 'craftroq-forms' ),
+				'label'    => $label,
 				'type'     => $type,
 				'options'  => array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $column['options'] ?? '' ) ) ), fn( string $option ) => '' !== $option ) ),
 				'required' => ! empty( $column['required'] ),

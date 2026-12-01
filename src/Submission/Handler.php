@@ -9,6 +9,7 @@ namespace CraftRoq\CRForms\Submission;
 
 use CraftRoq\CRForms\Forms\Form;
 use CraftRoq\CRForms\Plugin;
+use CraftRoq\CRForms\Uploads\Uploads;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -239,6 +240,12 @@ final class Handler {
 			$value = $type->is_empty( $values[ $id ] ) ? $values[ $id ] : $type->persist( $field, $values[ $id ], $form );
 
 			if ( is_wp_error( $value ) ) {
+				// Nothing is saved, so remove files that earlier fields already stored.
+				foreach ( $data as $saved ) {
+					foreach ( Uploads::files_in( $saved['value'] ) as $file ) {
+						$this->plugin->uploads()->delete( (string) $file['file'] );
+					}
+				}
 				return Result::failure( __( 'Please correct the highlighted fields.', 'craftroq-forms' ), array( $id => $value->get_error_message() ), $input );
 			}
 
@@ -471,27 +478,47 @@ final class Handler {
 			if ( is_array( $name ) ) {
 				$list = array();
 				foreach ( array_keys( $name ) as $index ) {
-					$list[] = array(
-						'name'     => (string) $upload['name'][ $field_id ][ $index ],
-						'type'     => (string) $upload['type'][ $field_id ][ $index ],
-						'tmp_name' => (string) $upload['tmp_name'][ $field_id ][ $index ],
-						'error'    => (int) $upload['error'][ $field_id ][ $index ],
-						'size'     => (int) $upload['size'][ $field_id ][ $index ],
-					);
+					$file = $this->upload_item( $upload, $field_id, $index );
+					if ( null !== $file ) {
+						$list[] = $file;
+					}
 				}
 				$files[ (int) $field_id ] = $list;
 			} else {
-				$files[ (int) $field_id ] = array(
-					'name'     => (string) $name,
-					'type'     => (string) $upload['type'][ $field_id ],
-					'tmp_name' => (string) $upload['tmp_name'][ $field_id ],
-					'error'    => (int) $upload['error'][ $field_id ],
-					'size'     => (int) $upload['size'][ $field_id ],
-				);
+				$file = $this->upload_item( $upload, $field_id );
+				if ( null !== $file ) {
+					$files[ (int) $field_id ] = $file;
+				}
 			}
 		}
 
 		return $files;
+	}
+
+	/**
+	 * One file from $_FILES, or null when a part is missing or not a plain value,
+	 * as happens when a request nests the field name deeper than the form does.
+	 *
+	 * @param array<string, mixed> $upload   $_FILES['crforms'].
+	 * @param int|string           $field_id Field ID.
+	 * @param int|string|null      $index    Position for a multiple file field.
+	 * @return array{name: string, type: string, tmp_name: string, error: int, size: int}|null
+	 */
+	private function upload_item( array $upload, int|string $field_id, int|string|null $index = null ): ?array {
+		$file = array();
+
+		foreach ( array( 'name', 'type', 'tmp_name', 'error', 'size' ) as $key ) {
+			$part = $upload[ $key ][ $field_id ] ?? null;
+			if ( null !== $index ) {
+				$part = is_array( $part ) ? ( $part[ $index ] ?? null ) : null;
+			}
+			if ( ! is_scalar( $part ) ) {
+				return null;
+			}
+			$file[ $key ] = in_array( $key, array( 'error', 'size' ), true ) ? (int) $part : (string) $part;
+		}
+
+		return $file;
 	}
 
 	/**

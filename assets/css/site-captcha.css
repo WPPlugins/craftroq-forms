@@ -1,0 +1,19 @@
+/* The CAPTCHA on login, registration, lost password, comment and WooCommerce forms. */
+.crforms-site-captcha {
+	margin: 0 0 16px;
+}
+
+.crforms-site-captcha:empty {
+	margin: 0;
+}
+
+/* wp-login.php's box is 272px inside; the compact widgets are 164px wide. */
+body.login .crforms-site-captcha {
+	display: flex;
+	justify-content: center;
+}
+
+.woocommerce-checkout-review-order .crforms-site-captcha,
+#order_review .crforms-site-captcha {
+	margin-top: 12px;
+}

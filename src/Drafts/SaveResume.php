@@ -33,6 +33,7 @@ final class SaveResume {
 	private const SAVES_PER_HOUR   = 30;
 	private const EMAILS_PER_HOUR  = 5;
 	private const EMAILS_PER_DRAFT = 3;
+	private const EMAILS_PER_SITE  = 50;
 
 	private DraftRepository $drafts;
 
@@ -173,7 +174,7 @@ final class SaveResume {
 			$this->fail( __( 'This link has expired. Please save the form again.', 'craftroq-forms' ) );
 		}
 
-		if ( $draft['emails_sent'] >= self::EMAILS_PER_DRAFT || ! $this->within_limit( 'email', self::EMAILS_PER_HOUR ) ) {
+		if ( $draft['emails_sent'] >= self::EMAILS_PER_DRAFT || ! $this->within_limit( 'email', self::EMAILS_PER_HOUR ) || ! $this->within_site_limit() ) {
 			$this->fail( __( 'Too many emails were sent for this form. Please copy the link instead.', 'craftroq-forms' ) );
 		}
 
@@ -323,6 +324,28 @@ final class SaveResume {
 		}
 
 		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
+
+		return true;
+	}
+
+	/**
+	 * Counts a resume email for the whole site and says whether it is under the hourly limit,
+	 * so visitors switching IP addresses cannot use the form to send mail in bulk.
+	 */
+	private function within_site_limit(): bool {
+		/**
+		 * Filters how many resume-link emails the site sends per hour, across all visitors.
+		 *
+		 * @param int $limit Emails per hour. Default 50.
+		 */
+		$limit = max( 1, (int) apply_filters( 'crforms_draft_emails_per_hour', self::EMAILS_PER_SITE ) );
+		$count = (int) get_transient( 'crforms_draft_email_site' );
+
+		if ( $count >= $limit ) {
+			return false;
+		}
+
+		set_transient( 'crforms_draft_email_site', $count + 1, HOUR_IN_SECONDS );
 
 		return true;
 	}

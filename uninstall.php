@@ -12,6 +12,7 @@ require_once __DIR__ . '/src/Installer.php';
 require_once __DIR__ . '/src/Entries/Retention.php';
 require_once __DIR__ . '/src/Notifications/Smtp.php';
 require_once __DIR__ . '/src/Uploads/Uploads.php';
+require_once __DIR__ . '/src/Admin/ReviewNotice.php';
 
 if ( ( new CraftRoq\CRForms\Settings() )->delete_data_on_uninstall() ) {
 	global $wpdb;

@@ -76,6 +76,11 @@ final class Uploads {
 	 * @return array<string, mixed>|\WP_Error Stored file value.
 	 */
 	public function move( array $upload, array $mimes ): array|\WP_Error {
+		// An empty list means "anything WordPress allows" to wp_handle_upload().
+		if ( ! $mimes ) {
+			return new \WP_Error( 'upload_failed', __( 'This file type is not allowed.', 'craftroq-forms' ) );
+		}
+
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 
 		$original       = sanitize_file_name( (string) $upload['name'] );
@@ -205,15 +210,65 @@ final class Uploads {
 		$dirs['path']   = $dirs['basedir'] . $sub;
 		$dirs['url']    = $dirs['baseurl'] . $sub;
 
-		$root = $dirs['basedir'] . '/' . self::DIR;
-		if ( wp_mkdir_p( $root ) && ! file_exists( $root . '/index.php' ) ) {
-			// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Folder protection files.
-			file_put_contents( $root . '/index.php', "<?php\n// Silence is golden.\n" );
-			file_put_contents( $root . '/.htaccess', "Options -Indexes\n" );
-			// phpcs:enable
-		}
+		self::protect( $dirs['basedir'] . '/' . self::DIR, gmdate( 'Y/m' ) );
 
 		return $dirs;
+	}
+
+	/**
+	 * Keeps the folder and its year/month folders from being listed. An
+	 * index.php in each folder works on every server, including nginx, which
+	 * ignores .htaccess. The .htaccess also keeps the files out of search engines.
+	 *
+	 * @param string $root Absolute path of uploads/craftroq-forms.
+	 * @param string $sub  Year/month folder being written to, e.g. 2026/12.
+	 */
+	public static function protect( string $root, string $sub = '' ): void {
+		if ( ! wp_mkdir_p( $root ) ) {
+			return;
+		}
+
+		$folders = array( $root );
+		$path    = $root;
+		foreach ( array_filter( explode( '/', $sub ) ) as $part ) {
+			$path     .= '/' . $part;
+			$folders[] = $path;
+		}
+
+		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Folder protection files.
+		foreach ( $folders as $folder ) {
+			if ( wp_mkdir_p( $folder ) && ! file_exists( $folder . '/index.php' ) ) {
+				file_put_contents( $folder . '/index.php', "<?php\n// Silence is golden.\n" );
+			}
+		}
+
+		$htaccess = "Options -Indexes\n<IfModule mod_headers.c>\n\tHeader set X-Robots-Tag \"noindex, nofollow\"\n</IfModule>\n";
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+		if ( ! file_exists( $root . '/.htaccess' ) || file_get_contents( $root . '/.htaccess' ) !== $htaccess ) {
+			file_put_contents( $root . '/.htaccess', $htaccess );
+		}
+		// phpcs:enable
+	}
+
+	/**
+	 * Adds the folder protection to every year/month folder that already
+	 * exists. Runs on upgrade.
+	 */
+	public static function protect_existing(): void {
+		$root = trailingslashit( wp_upload_dir( null, false )['basedir'] ) . self::DIR;
+
+		if ( ! is_dir( $root ) ) {
+			return;
+		}
+
+		self::protect( $root );
+
+		foreach ( (array) glob( $root . '/[0-9][0-9][0-9][0-9]', GLOB_ONLYDIR ) as $year ) {
+			self::protect( $root, basename( (string) $year ) );
+			foreach ( (array) glob( $year . '/[0-9][0-9]', GLOB_ONLYDIR ) as $month ) {
+				self::protect( $root, basename( (string) $year ) . '/' . basename( (string) $month ) );
+			}
+		}
 	}
 
 	/**

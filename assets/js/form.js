@@ -342,7 +342,14 @@
 		} );
 	}
 
-	window.crformsCaptchaReady = renderCaptchas;
+	// The site CAPTCHA script (login and comment forms) may use the same callback.
+	var previousCaptchaReady = window.crformsCaptchaReady;
+	window.crformsCaptchaReady = function () {
+		if ( typeof previousCaptchaReady === 'function' ) {
+			previousCaptchaReady();
+		}
+		renderCaptchas();
+	};
 
 	function resetCaptcha( form ) {
 		var el = form.querySelector( '.crforms-captcha' );

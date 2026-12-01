@@ -4,7 +4,7 @@ Tags: form builder, contact form, order form, calculator, multi step form
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -101,6 +101,8 @@ Product and total fields work without taking payment, which suits quotes, bookin
 
 * A honeypot field and a signed submit-time check on every form, with nothing to configure.
 * Optional Google reCAPTCHA v2 or v3, hCaptcha or Cloudflare Turnstile, switched on per form.
+* Use the same CAPTCHA on the WordPress login, registration, lost password and comment forms, and on WooCommerce's login, registration, lost password and classic checkout forms.
+* Optionally turn off XML-RPC, which bots use to get around the login page.
 
 = Privacy =
 
@@ -188,15 +190,15 @@ CraftRoq Forms does not contact any outside service by default. The services bel
 
 = Google reCAPTCHA =
 
-Used to block spam when you choose reCAPTCHA v2 or v3 under Spam protection. Pages with a form load Google's reCAPTCHA script, which collects information about the visitor's browser and behaviour. When a form is submitted, the visitor's CAPTCHA response and IP address are sent to Google to check it. [Terms of Service](https://policies.google.com/terms), [Privacy Policy](https://policies.google.com/privacy).
+Used to block spam when you choose reCAPTCHA v2 or v3 under Spam protection. Pages with a protected form load Google's reCAPTCHA script, which collects information about the visitor's browser and behaviour. Protected forms are the CraftRoq forms that have the CAPTCHA switched on, plus any of the login, registration, lost password, comment and WooCommerce forms you choose under Spam protection. When a protected form is submitted, the visitor's CAPTCHA response and IP address are sent to Google to check it. [Terms of Service](https://policies.google.com/terms), [Privacy Policy](https://policies.google.com/privacy).
 
 = hCaptcha =
 
-Used the same way when you choose hCaptcha. Pages with a form load the hCaptcha script, and on submit the CAPTCHA response and the visitor's IP address are sent to hCaptcha. [Terms of Service](https://www.hcaptcha.com/terms), [Privacy Policy](https://www.hcaptcha.com/privacy).
+Used the same way when you choose hCaptcha. Pages with a protected form load the hCaptcha script, and on submit the CAPTCHA response and the visitor's IP address are sent to hCaptcha. [Terms of Service](https://www.hcaptcha.com/terms), [Privacy Policy](https://www.hcaptcha.com/privacy).
 
 = Cloudflare Turnstile =
 
-Used the same way when you choose Turnstile. Pages with a form load the Turnstile script, and on submit the CAPTCHA response and the visitor's IP address are sent to Cloudflare. [Terms of Service](https://www.cloudflare.com/website-terms/), [Privacy Policy](https://www.cloudflare.com/privacypolicy/).
+Used the same way when you choose Turnstile. Pages with a protected form load the Turnstile script, and on submit the CAPTCHA response and the visitor's IP address are sent to Cloudflare. [Terms of Service](https://www.cloudflare.com/website-terms/), [Privacy Policy](https://www.cloudflare.com/privacypolicy/).
 
 = SMTP email providers =
 
@@ -252,6 +254,19 @@ If you enter another SMTP server, that provider's own terms and privacy policy a
 
 == Changelog ==
 
+= 1.2.0 =
+* New: The CAPTCHA can protect the WordPress login, registration, lost password and comment forms, and WooCommerce's login, registration, lost password and checkout forms. Each is switched on under Spam protection.
+* New: An option to turn off XML-RPC, so bots cannot use it to get around the login CAPTCHA.
+* Security: A CAPTCHA answer is only accepted when it was solved on your site and, for reCAPTCHA v3, for the same action.
+* Security: CAPTCHA secret keys are stored encrypted, like the SMTP password.
+* Security: Every uploads folder now has an index file, so files cannot be listed on servers that ignore .htaccess, such as nginx.
+* Security: A file field whose allowed types are empty or all blocked by WordPress now refuses files instead of taking any type.
+* Security: The site sends at most 50 resume-link emails an hour. Change this with the crforms_draft_emails_per_hour filter.
+* Fix: Deleting the plugin with "Delete all data" turned on stopped with an error.
+* Fix: Repeater columns with the same label, or with no label, overwrote each other's answers.
+* Fix: Files stored by earlier fields were left behind when a later field failed to save.
+* Fix: Malformed file uploads raised PHP warnings.
+
 = 1.1.0 =
 * New: Save and continue later. Visitors can save a form and come back to it with a private link, which they can have emailed to them.
 * New: Private notes on entries.
@@ -262,6 +277,9 @@ If you enter another SMTP server, that provider's own terms and privacy policy a
 * First release.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds the CAPTCHA to login, registration, comment and WooCommerce forms, and fixes an error when deleting the plugin with "Delete all data" on. Security update.
 
 = 1.1.0 =
 Adds save and continue later, entry notes and a dashboard widget.

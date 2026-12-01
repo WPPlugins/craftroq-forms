@@ -200,6 +200,11 @@ final class FileUpload extends FieldType {
 			return new \WP_Error( 'too_many_files', sprintf( _n( 'Please choose no more than %d file.', 'Please choose no more than %d files.', $max, 'craftroq-forms' ), $max ) );
 		}
 
+		// With no usable types, WordPress would accept every type it allows, so take nothing.
+		if ( $files && ! $mimes ) {
+			return new \WP_Error( 'wrong_type', __( 'This form does not accept files right now.', 'craftroq-forms' ) );
+		}
+
 		foreach ( $files as $file ) {
 			if ( UPLOAD_ERR_OK !== (int) $file['error'] ) {
 				return new \WP_Error( 'upload_error', in_array( (int) $file['error'], array( UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ), true ) ? $this->size_message( $bytes ) : __( 'The file could not be uploaded. Please try again.', 'craftroq-forms' ) );
