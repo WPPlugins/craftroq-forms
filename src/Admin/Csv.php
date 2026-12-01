@@ -34,10 +34,21 @@ final class Csv {
 	 */
 	public function stream( Form $form, array $filters ): void {
 		$columns = array();
+		$in_form = array();
 		foreach ( $form->fields as $field ) {
-			$type = $this->plugin->fields()->for_field( $field );
+			$in_form[ (int) $field['id'] ] = true;
+			$type                          = $this->plugin->fields()->for_field( $field );
 			if ( null === $type || $type->is_input() ) {
 				$columns[ (int) $field['id'] ] = (string) ( $field['label'] ?? '' );
+			}
+		}
+
+		// Answers to fields since removed from the form get columns after the form's own fields.
+		$filters['form_id'] = $form->id;
+		foreach ( $this->plugin->entries()->stored_fields( $filters ) as $field_id => $label ) {
+			if ( ! isset( $in_form[ $field_id ] ) ) {
+				/* translators: %s: label of a field removed from the form */
+				$columns[ $field_id ] = sprintf( __( '%s (deleted)', 'craftroq-forms' ), '' !== $label ? $label : '#' . $field_id );
 			}
 		}
 
@@ -56,7 +67,7 @@ final class Csv {
 		// Byte order mark so Excel reads the file as UTF-8.
 		fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 
-		fputcsv( $out, array_map( array( $this, 'cell' ), array_merge( array( __( 'Entry ID', 'craftroq-forms' ), __( 'Date', 'craftroq-forms' ) ), array_values( $columns ), array( __( 'Status', 'craftroq-forms' ), __( 'Starred', 'craftroq-forms' ), __( 'User ID', 'craftroq-forms' ), __( 'IP address', 'craftroq-forms' ), __( 'Page URL', 'craftroq-forms' ) ) ) ), ',', '"', '\\' );
+		fputcsv( $out, array_map( array( $this, 'cell' ), array_merge( array( __( 'Entry ID', 'craftroq-forms' ), __( 'Date', 'craftroq-forms' ) ), array_values( $columns ), array( __( 'Status', 'craftroq-forms' ), __( 'Starred', 'craftroq-forms' ), __( 'User ID', 'craftroq-forms' ), __( 'IP address', 'craftroq-forms' ), __( 'Page URL', 'craftroq-forms' ) ) ) ), ',', '"', '' );
 
 		$tags = $this->plugin->smart_tags();
 
@@ -87,7 +98,7 @@ final class Csv {
 				$row[] = $entry->ip;
 				$row[] = $entry->source_url;
 
-				fputcsv( $out, array_map( array( $this, 'cell' ), $row ), ',', '"', '\\' );
+				fputcsv( $out, array_map( array( $this, 'cell' ), $row ), ',', '"', '' );
 			}
 
 			if ( count( $entries ) < self::BATCH ) {

@@ -30,6 +30,11 @@ final class Admin {
 	private ReviewNotice $review_notice;
 
 	/**
+	 * Unread entries, counted once per request for the menu and the header.
+	 */
+	private int $unread = 0;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin $plugin Plugin.
@@ -62,20 +67,12 @@ final class Admin {
 	 * Adds the menu and sub-pages.
 	 */
 	public function menu(): void {
-		$cap    = crforms_capability();
-		$unread = $this->plugin->entries()->unread_count();
-		$badge  = $unread > 0 ? sprintf( ' <span class="awaiting-mod count-%1$d"><span class="pending-count">%2$s</span></span>', $unread, number_format_i18n( $unread ) ) : '';
-
-		// The name leaves no room for a count beside it, so the top level shows a dot; the count is on Entries.
-		$dot = $unread > 0 ? sprintf(
-			' <span class="crforms-menu-dot"><span class="screen-reader-text">%s</span></span>',
-			/* translators: %s: number of unread entries */
-			esc_html( sprintf( _n( '%s unread entry', '%s unread entries', $unread, 'craftroq-forms' ), number_format_i18n( $unread ) ) )
-		) : '';
+		$cap          = crforms_capability();
+		$this->unread = current_user_can( $cap ) ? $this->plugin->entries()->unread_count() : 0;
 
 		$this->pages['forms'] = (string) add_menu_page(
 			__( 'CraftRoq Forms', 'craftroq-forms' ),
-			__( 'CraftRoq Forms', 'craftroq-forms' ) . $dot,
+			__( 'CraftRoq Forms', 'craftroq-forms' ),
 			$cap,
 			'craftroq-forms',
 			array( $this, 'forms_page' ),
@@ -85,7 +82,7 @@ final class Admin {
 
 		$this->pages['forms_sub'] = (string) add_submenu_page( 'craftroq-forms', __( 'All Forms', 'craftroq-forms' ), __( 'All Forms', 'craftroq-forms' ), $cap, 'craftroq-forms', array( $this, 'forms_page' ) );
 		$this->pages['new']       = (string) add_submenu_page( 'craftroq-forms', __( 'Add New Form', 'craftroq-forms' ), __( 'Add New', 'craftroq-forms' ), $cap, 'craftroq-forms-new', array( $this, 'new_page' ) );
-		$this->pages['entries']   = (string) add_submenu_page( 'craftroq-forms', __( 'Entries', 'craftroq-forms' ), __( 'Entries', 'craftroq-forms' ) . $badge, $cap, 'craftroq-forms-entries', array( $this, 'entries_page' ) );
+		$this->pages['entries']   = (string) add_submenu_page( 'craftroq-forms', __( 'Entries', 'craftroq-forms' ), __( 'Entries', 'craftroq-forms' ), $cap, 'craftroq-forms-entries', array( $this, 'entries_page' ) );
 		$this->pages['settings']  = (string) add_submenu_page( 'craftroq-forms', __( 'Settings', 'craftroq-forms' ), __( 'Settings', 'craftroq-forms' ), $cap, 'craftroq-forms-settings', array( $this, 'settings_page' ) );
 		$this->pages['tools']     = (string) add_submenu_page( 'craftroq-forms', __( 'Import & Export', 'craftroq-forms' ), __( 'Import & Export', 'craftroq-forms' ), $cap, 'craftroq-forms-tools', array( $this, 'tools_page' ) );
 
@@ -93,8 +90,44 @@ final class Admin {
 			$this->pages['upgrade'] = (string) add_submenu_page( 'craftroq-forms', __( 'Upgrade to Pro', 'craftroq-forms' ), '<span class="crforms-upgrade-link">' . esc_html__( 'Upgrade to Pro', 'craftroq-forms' ) . '</span>', $cap, 'craftroq-forms-upgrade', array( $this, 'upgrade_page' ) );
 		}
 
+		$this->menu_counts();
+
 		add_action( 'load-' . $this->pages['forms'], array( $this, 'load_forms_page' ) );
 		add_action( 'load-' . $this->pages['entries'], array( $this, 'load_entries_page' ) );
+	}
+
+	/**
+	 * Puts the unread count on Entries and a dot on the top-level item.
+	 *
+	 * The count is added after registering: WordPress builds every sub-page's screen ID from the
+	 * menu title, so text in the title would change those IDs whenever the count changes. It is
+	 * also run again when viewing an entry marks it read, after the menu was registered.
+	 */
+	private function menu_counts(): void {
+		global $menu, $submenu;
+
+		$unread = $this->unread;
+		$badge  = $unread > 0 ? sprintf( ' <span class="awaiting-mod count-%1$d"><span class="pending-count">%2$s</span></span>', $unread, number_format_i18n( $unread ) ) : '';
+
+		// The name leaves no room for a count beside it, so the top level shows a dot; the count is on Entries.
+		$dot = $unread > 0 ? sprintf(
+			' <span class="crforms-menu-dot"><span class="screen-reader-text">%s</span></span>',
+			/* translators: %s: number of unread entries */
+			esc_html( sprintf( _n( '%s unread entry', '%s unread entries', $unread, 'craftroq-forms' ), number_format_i18n( $unread ) ) )
+		) : '';
+
+		// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited -- Sets the unread count in the menu titles.
+		foreach ( (array) $menu as $index => $item ) {
+			if ( 'craftroq-forms' === ( $item[2] ?? '' ) ) {
+				$menu[ $index ][0] = __( 'CraftRoq Forms', 'craftroq-forms' ) . $dot;
+			}
+		}
+		foreach ( (array) ( $submenu['craftroq-forms'] ?? array() ) as $index => $item ) {
+			if ( 'craftroq-forms-entries' === ( $item[2] ?? '' ) ) {
+				$submenu['craftroq-forms'][ $index ][0] = __( 'Entries', 'craftroq-forms' ) . $badge;
+			}
+		}
+		// phpcs:enable
 	}
 
 	/**
@@ -139,6 +172,7 @@ final class Admin {
 			'admin/header',
 			array(
 				'current' => 'forms_sub' === $current ? 'forms' : $current,
+				'unread'  => $this->unread,
 			)
 		);
 	}
@@ -177,8 +211,10 @@ final class Admin {
 			'crforms-admin',
 			'window.crformsAdmin = ' . wp_json_encode(
 				array(
-					'copied'        => __( 'Copied!', 'craftroq-forms' ),
-					'confirmDelete' => __( 'Delete permanently? This cannot be undone.', 'craftroq-forms' ),
+					'copied'             => __( 'Copied!', 'craftroq-forms' ),
+					'confirmDelete'      => __( 'Delete permanently? This cannot be undone.', 'craftroq-forms' ),
+					/* translators: 1: number of forms, 2: number of entries */
+					'confirmDeleteForms' => __( 'Delete the selected forms (%1$s) and their entries (%2$s) permanently? This cannot be undone.', 'craftroq-forms' ),
 				)
 			) . ';',
 			'before'
@@ -234,9 +270,9 @@ final class Admin {
 		}
 
 		$pages = array();
-		foreach ( get_pages( array( 'post_status' => 'publish' ) ) as $page ) {
+		foreach ( $this->confirmation_pages( (int) ( $form->settings['confirmation_page'] ?? 0 ) ) as $page ) {
 			$pages[] = array(
-				'id'    => $page->ID,
+				'id'    => (int) $page->ID,
 				'title' => '' !== $page->post_title ? $page->post_title : '#' . $page->ID,
 			);
 		}
@@ -304,6 +340,36 @@ final class Admin {
 	}
 
 	/**
+	 * Published pages for the confirmation page picker, by title, at most 500. The page the
+	 * form already points at is always included.
+	 *
+	 * @param int $selected Page the form redirects to, or 0.
+	 * @return object[] Rows with ID and post_title.
+	 */
+	private function confirmation_pages( int $selected ): array {
+		global $wpdb;
+
+		// Only ID and title: get_pages() would load every page in full.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$pages = (array) $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_title FROM %i WHERE post_type = 'page' AND post_status = 'publish' ORDER BY post_title ASC LIMIT %d", $wpdb->posts, 500 ) );
+
+		if ( $selected > 0 && ! in_array( (string) $selected, array_column( $pages, 'ID' ), true ) ) {
+			$page = get_post( $selected );
+			if ( $page && 'page' === $page->post_type ) {
+				array_unshift(
+					$pages,
+					(object) array(
+						'ID'         => (string) $page->ID,
+						'post_title' => $page->post_title,
+					)
+				);
+			}
+		}
+
+		return $pages;
+	}
+
+	/**
 	 * Turns 'options' maps into ordered lists of value/label pairs, recursively.
 	 *
 	 * @param array<string, array<string, mixed>> $controls Controls.
@@ -351,6 +417,15 @@ final class Admin {
 	 * Runs before the entries screen prints.
 	 */
 	public function load_entries_page(): void {
+		// Mark the entry read before anything prints, so the menu and header counts leave it out.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Routing only.
+		$entry = isset( $_GET['entry_id'] ) ? $this->plugin->entries()->find( absint( $_GET['entry_id'] ) ) : null;
+		if ( $entry && 'unread' === $entry->status ) {
+			$this->plugin->entries()->set_status( array( $entry->id ), 'read' );
+			$this->unread = $this->plugin->entries()->unread_count();
+			$this->menu_counts();
+		}
+
 		add_screen_option(
 			'per_page',
 			array(
@@ -387,9 +462,8 @@ final class Admin {
 				'table' => $table,
 				'stats' => array(
 					'forms'   => $this->plugin->forms()->count( array( 'status' => array( 'publish', 'draft' ) ) ),
-					'active'  => $this->plugin->forms()->count( array( 'status' => array( 'publish' ) ) ),
 					'entries' => $entries->count(),
-					'unread'  => $entries->unread_count(),
+					'unread'  => $this->unread,
 					'week'    => $entries->count( array( 'after' => gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS ) ) ),
 				),
 			)
@@ -415,10 +489,6 @@ final class Admin {
 
 			if ( ! $entry ) {
 				wp_die( esc_html__( 'Entry not found.', 'craftroq-forms' ) );
-			}
-
-			if ( 'unread' === $entry->status ) {
-				$this->plugin->entries()->set_status( array( $entry->id ), 'read' );
 			}
 
 			$this->plugin->template(
@@ -515,8 +585,18 @@ final class Admin {
 			'form_deleted'     => array( 'success', __( 'Form and its entries deleted permanently.', 'craftroq-forms' ) ),
 			/* translators: %s: number of forms */
 			'forms_updated'    => array( 'success', sprintf( _n( '%s form updated.', '%s forms updated.', $count, 'craftroq-forms' ), number_format_i18n( $count ) ) ),
+			/* translators: %s: number of forms */
+			'forms_trashed'    => array( 'success', sprintf( _n( '%s form moved to the trash.', '%s forms moved to the trash.', $count, 'craftroq-forms' ), number_format_i18n( $count ) ) ),
+			/* translators: %s: number of forms */
+			'forms_restored'   => array( 'success', sprintf( _n( '%s form restored.', '%s forms restored.', $count, 'craftroq-forms' ), number_format_i18n( $count ) ) ),
+			/* translators: %s: number of forms */
+			'forms_deleted'    => array( 'success', sprintf( _n( '%s form and its entries deleted permanently.', '%s forms and their entries deleted permanently.', $count, 'craftroq-forms' ), number_format_i18n( $count ) ) ),
 			/* translators: %s: number of entries */
 			'entries_updated'  => array( 'success', sprintf( _n( '%s entry updated.', '%s entries updated.', $count, 'craftroq-forms' ), number_format_i18n( $count ) ) ),
+			/* translators: %s: number of entries */
+			'entries_trashed'  => array( 'success', sprintf( _n( '%s entry moved to the trash.', '%s entries moved to the trash.', $count, 'craftroq-forms' ), number_format_i18n( $count ) ) ),
+			/* translators: %s: number of entries */
+			'entries_restored' => array( 'success', sprintf( _n( '%s entry restored.', '%s entries restored.', $count, 'craftroq-forms' ), number_format_i18n( $count ) ) ),
 			/* translators: %s: number of entries */
 			'entries_deleted'  => array( 'success', sprintf( _n( '%s entry deleted permanently.', '%s entries deleted permanently.', $count, 'craftroq-forms' ), number_format_i18n( $count ) ) ),
 			'entry_trashed'    => array( 'success', __( 'Entry moved to the trash.', 'craftroq-forms' ) ),

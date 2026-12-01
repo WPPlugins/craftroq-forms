@@ -272,7 +272,7 @@ final class FileUpload extends FieldType {
 	 * {@inheritDoc}
 	 */
 	public function to_text( array $field, mixed $value ): string {
-		return implode( "\n", array_map( fn( $file ) => (string) ( $file['url'] ?? '' ), Uploads::files_in( $value ) ) );
+		return implode( "\n", array_map( fn( $file ) => Uploads::url( $file ), Uploads::files_in( $value ) ) );
 	}
 
 	/**
@@ -280,7 +280,7 @@ final class FileUpload extends FieldType {
 	 */
 	public function to_html( array $field, mixed $value ): string {
 		$links = array_map(
-			fn( $file ) => sprintf( '<a href="%1$s" target="_blank" rel="noopener">%2$s</a> <small>(%3$s)</small>', esc_url( (string) ( $file['url'] ?? '' ) ), esc_html( (string) ( $file['name'] ?? '' ) ), esc_html( size_format( (int) ( $file['size'] ?? 0 ) ) ) ),
+			fn( $file ) => sprintf( '<a href="%1$s" target="_blank" rel="noopener">%2$s</a> <small>(%3$s)</small>', esc_url( Uploads::url( $file ) ), esc_html( (string) ( $file['name'] ?? '' ) ), esc_html( size_format( (int) ( $file['size'] ?? 0 ) ) ) ),
 			Uploads::files_in( $value )
 		);
 

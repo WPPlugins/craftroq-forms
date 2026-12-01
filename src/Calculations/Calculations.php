@@ -123,6 +123,11 @@ final class Calculations {
 			if ( isset( $value['total'] ) ) {
 				return (float) $value['total'];
 			}
+			// Only lists are added up. Keyed values with no total (an unselected product's raw
+			// quantity, an address's postcode) are not amounts.
+			if ( ! array_is_list( $value ) ) {
+				return 0.0;
+			}
 			$sum = 0.0;
 			foreach ( $value as $item ) {
 				if ( is_numeric( $item ) ) {

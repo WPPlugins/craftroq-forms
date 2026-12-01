@@ -10,7 +10,8 @@ namespace CraftRoq\CRForms\Entries;
 defined( 'ABSPATH' ) || exit;
 
 // Entries live in the plugin's own table, which has no WordPress API, so queries go through
-// $wpdb directly. They are not cached: entries change with every submission and status change.
+// $wpdb directly. They are not cached, except the unread count for the menu badge, which is
+// cleared whenever an entry is created, changes status or is deleted.
 // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 /**
@@ -19,8 +20,12 @@ defined( 'ABSPATH' ) || exit;
  */
 final class EntryRepository {
 
-	public const META_TYPE = 'crforms_entry';
-	public const NOTE_KEY  = '_crforms_note';
+	public const META_TYPE     = 'crforms_entry';
+	public const NOTE_KEY      = '_crforms_note';
+	public const BACKFILL_HOOK = 'crforms_backfill_search_text';
+
+	private const UNREAD_TRANSIENT = 'crforms_unread_count';
+	private const BATCH            = 500;
 
 	private string $table;
 
@@ -33,6 +38,7 @@ final class EntryRepository {
 		$this->table = $wpdb->prefix . 'crforms_entries';
 
 		add_action( 'crforms_before_delete_form', array( $this, 'delete_form_entries' ) );
+		add_action( self::BACKFILL_HOOK, array( $this, 'backfill_search_text' ) );
 	}
 
 	/**
@@ -59,17 +65,51 @@ final class EntryRepository {
 				'form_id'    => $form_id,
 				'status'     => 'unread',
 				'starred'    => 0,
-				'data'       => wp_json_encode( $data ),
-				'user_id'    => (int) ( $context['user_id'] ?? 0 ),
-				'ip'         => substr( (string) ( $context['ip'] ?? '' ), 0, 45 ),
-				'user_agent' => substr( (string) ( $context['user_agent'] ?? '' ), 0, 255 ),
-				'source_url' => (string) ( $context['source_url'] ?? '' ),
-				'created_at' => current_time( 'mysql', true ),
+				'data'        => wp_json_encode( $data ),
+				'search_text' => self::search_text( $data ),
+				'user_id'     => (int) ( $context['user_id'] ?? 0 ),
+				'ip'          => substr( (string) ( $context['ip'] ?? '' ), 0, 45 ),
+				'user_agent'  => substr( (string) ( $context['user_agent'] ?? '' ), 0, 255 ),
+				'source_url'  => (string) ( $context['source_url'] ?? '' ),
+				'created_at'  => current_time( 'mysql', true ),
 			),
-			array( '%d', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s' )
+			array( '%d', '%s', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
 		);
 
-		return $inserted ? (int) $this->wpdb->insert_id : 0;
+		if ( ! $inserted ) {
+			return 0;
+		}
+
+		$this->flush_unread_count();
+
+		return (int) $this->wpdb->insert_id;
+	}
+
+	/**
+	 * The answers of an entry as lower-case plain text, for searching. Labels and
+	 * field types are left out so they do not match every entry.
+	 *
+	 * @param array<int, mixed> $data Values keyed by field ID.
+	 */
+	public static function search_text( array $data ): string {
+		$text = array();
+
+		foreach ( $data as $item ) {
+			if ( ! is_array( $item ) || ! isset( $item['value'] ) ) {
+				continue;
+			}
+			$value = (array) $item['value'];
+			array_walk_recursive(
+				$value,
+				function ( $value ) use ( &$text ): void {
+					if ( is_scalar( $value ) && ! is_bool( $value ) && '' !== (string) $value ) {
+						$text[] = (string) $value;
+					}
+				}
+			);
+		}
+
+		return mb_strtolower( implode( "\n", $text ) );
 	}
 
 	/**
@@ -87,7 +127,7 @@ final class EntryRepository {
 	/**
 	 * Entries matching the filters.
 	 *
-	 * @param array<string, mixed> $args form_id, status, starred, search, ids, before, orderby, order, per_page, paged.
+	 * @param array<string, mixed> $args form_id, status, starred, search, or_user_id, ids, before, orderby, order, per_page, paged.
 	 * @return Entry[]
 	 */
 	public function query( array $args = array() ): array {
@@ -178,10 +218,91 @@ final class EntryRepository {
 	}
 
 	/**
-	 * Unread entries, excluding the trash, for the menu badge.
+	 * Unread entries, excluding the trash, for the menu badge. Cached, as it runs on every admin page.
 	 */
 	public function unread_count(): int {
-		return $this->count( array( 'status' => 'unread' ) );
+		$count = get_transient( self::UNREAD_TRANSIENT );
+
+		if ( false === $count ) {
+			$count = $this->count( array( 'status' => 'unread' ) );
+			set_transient( self::UNREAD_TRANSIENT, $count, DAY_IN_SECONDS );
+		}
+
+		return (int) $count;
+	}
+
+	/**
+	 * Clears the cached unread count.
+	 */
+	private function flush_unread_count(): void {
+		delete_transient( self::UNREAD_TRANSIENT );
+	}
+
+	/**
+	 * Field IDs found in the data of entries matching the filters, with the label stored
+	 * for each. Reads the entries in batches, so all of them are never in memory at once.
+	 *
+	 * @param array<string, mixed> $args Same filters as query().
+	 * @return array<int, string> Labels keyed by field ID.
+	 */
+	public function stored_fields( array $args ): array {
+		list( $where, $values ) = $this->where( $args );
+
+		$wpdb   = $this->wpdb;
+		$fields = array();
+		$last   = 0;
+
+		do {
+			// phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $where holds only placeholders; every value is passed to prepare().
+			$rows = (array) $wpdb->get_results(
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The placeholders in $where get their values from $values.
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where holds only placeholders.
+					"SELECT id, data FROM %i WHERE {$where} AND id > %d ORDER BY id ASC LIMIT %d",
+					array_merge( array( $this->table ), $values, array( $last, self::BATCH ) )
+				),
+				ARRAY_A
+			);
+
+			foreach ( $rows as $row ) {
+				$last = (int) $row['id'];
+				$data = json_decode( (string) $row['data'], true );
+				foreach ( is_array( $data ) ? $data : array() as $field_id => $item ) {
+					if ( is_array( $item ) && ! isset( $fields[ (int) $field_id ] ) ) {
+						$fields[ (int) $field_id ] = (string) ( $item['label'] ?? '' );
+					}
+				}
+			}
+		} while ( self::BATCH === count( $rows ) );
+
+		return $fields;
+	}
+
+	/**
+	 * Fills search_text for entries stored before the column existed, one batch per run,
+	 * and schedules the next run until none are left. Runs on WP-Cron.
+	 */
+	public function backfill_search_text(): void {
+		$wpdb = $this->wpdb;
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, data FROM %i WHERE search_text IS NULL ORDER BY id ASC LIMIT %d', $this->table, self::BATCH ), ARRAY_A );
+
+		foreach ( $rows as $row ) {
+			$data = json_decode( (string) $row['data'], true );
+			$wpdb->update( $this->table, array( 'search_text' => self::search_text( is_array( $data ) ? $data : array() ) ), array( 'id' => (int) $row['id'] ), array( '%s' ), array( '%d' ) );
+		}
+
+		if ( self::BATCH === count( $rows ) ) {
+			self::schedule_backfill();
+		}
+	}
+
+	/**
+	 * Schedules backfill_search_text() unless it is already scheduled.
+	 */
+	public static function schedule_backfill(): void {
+		if ( ! wp_next_scheduled( self::BACKFILL_HOOK ) ) {
+			wp_schedule_single_event( time(), self::BACKFILL_HOOK );
+		}
 	}
 
 	/**
@@ -195,7 +316,10 @@ final class EntryRepository {
 			return 0;
 		}
 
-		return $this->update_ids( $ids, 'status', $status );
+		$updated = $this->update_ids( $ids, 'status', $status );
+		$this->flush_unread_count();
+
+		return $updated;
 	}
 
 	/**
@@ -243,7 +367,10 @@ final class EntryRepository {
 			wp_cache_delete( $id, self::META_TYPE . '_meta' );
 		}
 
-		return (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( array( $this->table ), $ids ) ) );
+		$deleted = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( array( $this->table ), $ids ) ) );
+		$this->flush_unread_count();
+
+		return $deleted;
 	}
 
 	/**
@@ -432,10 +559,17 @@ final class EntryRepository {
 		}
 
 		if ( ! empty( $args['search'] ) ) {
-			// Entry data is JSON; json_encode escapes slashes and unicode the same way.
-			$needle   = trim( (string) wp_json_encode( (string) $args['search'] ), '"' );
-			$where[]  = 'data LIKE %s';
-			$values[] = '%' . $this->wpdb->esc_like( $needle ) . '%';
+			$values[] = '%' . $this->wpdb->esc_like( mb_strtolower( (string) $args['search'] ) ) . '%';
+			// Entries not backfilled yet are searched in their JSON, which escapes slashes and unicode the way json_encode does.
+			$values[] = '%' . $this->wpdb->esc_like( trim( (string) wp_json_encode( (string) $args['search'] ), '"' ) ) . '%';
+			$match    = '( search_text LIKE %s OR ( search_text IS NULL AND data LIKE %s ) )';
+			if ( ! empty( $args['or_user_id'] ) ) {
+				// Also entries this user sent, whether or not they contain the search text.
+				$where[]  = '( ' . $match . ' OR user_id = %d )';
+				$values[] = (int) $args['or_user_id'];
+			} else {
+				$where[] = $match;
+			}
 		}
 
 		return array( implode( ' AND ', $where ), $values );

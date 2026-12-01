@@ -187,11 +187,12 @@ final class Privacy {
 		$user       = get_user_by( 'email', $email );
 		$candidates = $this->plugin->entries()->query(
 			array(
-				'search'   => $email,
-				'status'   => 'any',
-				'per_page' => self::PER_PAGE,
-				'paged'    => $page,
-				'order'    => 'ASC',
+				'search'     => $email,
+				'or_user_id' => $user ? $user->ID : 0,
+				'status'     => 'any',
+				'per_page'   => self::PER_PAGE,
+				'paged'      => $page,
+				'order'      => 'ASC',
 			)
 		);
 

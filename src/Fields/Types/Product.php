@@ -66,6 +66,14 @@ final class Product extends FieldType {
 	/**
 	 * {@inheritDoc}
 	 */
+	public function is_required( array $field ): bool {
+		// An empty list of options cannot be answered.
+		return parent::is_required( $field ) && ( ! in_array( $this->kind( $field ), array( 'radio', 'select' ), true ) || array() !== $this->options( $field ) );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	protected function supports(): array {
 		return array( 'label', 'description', 'required', 'width', 'css_class', 'hide_label' );
 	}
@@ -353,7 +361,7 @@ final class Product extends FieldType {
 					),
 					$ctx['aria']
 				)
-			) . '><option value="">' . esc_html__( '— Select —', 'craftroq-forms' ) . '</option>';
+			) . '>' . self::select_placeholder();
 			foreach ( $this->options( $field ) as $index => $option ) {
 				$html .= sprintf(
 					'<option value="%1$s" data-price="%2$s"%3$s>%4$s — %5$s</option>',
@@ -397,7 +405,7 @@ final class Product extends FieldType {
 						'type'      => 'number',
 						'name'      => $ctx['name'] . '[quantity]',
 						'class'     => 'crforms-input crforms-product__quantity',
-						'min'       => 0,
+						'min'       => $required ? 1 : 0,
 						'max'       => $this->max_quantity( $field ),
 						'step'      => 1,
 						'inputmode' => 'numeric',

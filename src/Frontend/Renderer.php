@@ -9,6 +9,7 @@ namespace CraftRoq\CRForms\Frontend;
 
 use CraftRoq\CRForms\Fields\FieldType;
 use CraftRoq\CRForms\Forms\Form;
+use CraftRoq\CRForms\Notifications\SmartTags;
 use CraftRoq\CRForms\Plugin;
 use CraftRoq\CRForms\Submission\Handler;
 use CraftRoq\CRForms\Submission\Result;
@@ -82,6 +83,9 @@ final class Renderer {
 						'emailMe'    => __( 'Email me the link', 'craftroq-forms' ),
 						'emailLabel' => __( 'Your email address', 'craftroq-forms' ),
 						'send'       => __( 'Send', 'craftroq-forms' ),
+						'phone'      => __( 'Please enter a valid phone number.', 'craftroq-forms' ),
+						'url'        => __( 'Please enter a valid URL.', 'craftroq-forms' ),
+						'amount'     => __( 'Please enter an amount.', 'craftroq-forms' ),
 					),
 				)
 			) . ';',
@@ -133,18 +137,12 @@ final class Renderer {
 		$form       = $this->plugin->forms()->find( $form_id );
 		$can_manage = current_user_can( crforms_capability() );
 
-		if ( ! $form || 'trash' === $form->status || ( ! $form->is_published() && ! $can_manage ) ) {
+		if ( ! $form || ! $form->is_viewable() ) {
 			return $can_manage ? '<p class="crforms-notice">' . esc_html__( 'CraftRoq Forms: this form does not exist or is inactive.', 'craftroq-forms' ) . '</p>' : '';
 		}
 
-		/**
-		 * Filters whether a form is open. Return a message to show it instead of the form.
-		 *
-		 * @param string|null $message Null when the form is open.
-		 * @param Form        $form    Form.
-		 */
-		$unavailable = apply_filters( 'crforms_form_availability', null, $form );
-		if ( is_string( $unavailable ) && '' !== $unavailable ) {
+		$unavailable = $form->unavailable_message();
+		if ( '' !== $unavailable ) {
 			return '<div class="crforms-wrap"><div class="crforms-message crforms-message--info">' . wp_kses_post( wpautop( $unavailable ) ) . '</div></div>';
 		}
 
@@ -350,7 +348,7 @@ final class Renderer {
 		$input_id = $prefix . '-' . $id;
 		$error    = $failed->errors[ $id ] ?? '';
 		$value    = $failed ? ( $failed->values[ $id ] ?? '' ) : $this->initial_value( $type, $field, $form );
-		$required = $type->is_input() && ! empty( $field['required'] );
+		$required = $type->is_input() && $type->is_required( $field );
 		$fieldset = $type->uses_fieldset( $field );
 
 		$described = array();
@@ -369,13 +367,11 @@ final class Renderer {
 			'aria-describedby' => $fieldset ? null : $describedby,
 		);
 
+		// A fieldset carries the description, error and invalid state itself (see the wrapper below).
 		$ctx = array(
 			'id'   => $input_id,
 			'name' => 'crforms[' . $id . ']',
-			'aria' => $fieldset ? array(
-				'required'         => $required,
-				'aria-describedby' => $describedby,
-			) : $aria,
+			'aria' => $fieldset ? array( 'required' => $required ) : $aria,
 			'form' => $form,
 		);
 
@@ -413,9 +409,11 @@ final class Renderer {
 		$attributes = (array) apply_filters(
 			'crforms_field_wrapper_attributes',
 			array(
-				'class'         => implode( ' ', $classes ),
-				'data-field-id' => $id,
-				'data-type'     => $field['type'],
+				'class'            => implode( ' ', $classes ),
+				'data-field-id'    => $id,
+				'data-type'        => $field['type'],
+				'aria-describedby' => $fieldset ? $describedby : null,
+				'aria-invalid'     => $fieldset && '' !== $error ? 'true' : null,
 			),
 			$field,
 			$form
@@ -465,17 +463,13 @@ final class Renderer {
 	}
 
 	/**
-	 * URL of the current page.
+	 * URL of the current page, or '' in an AJAX or REST request (that URL is not a page).
 	 */
 	private function current_url(): string {
 		if ( wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
 			return '';
 		}
 
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
-		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		$port = wp_parse_url( home_url(), PHP_URL_PORT );
-
-		return esc_url_raw( ( is_ssl() ? 'https://' : 'http://' ) . $host . ( $port ? ':' . $port : '' ) . $uri );
+		return SmartTags::current_url();
 	}
 }

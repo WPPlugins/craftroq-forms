@@ -138,8 +138,7 @@ final class Range extends FieldType {
 			return new \WP_Error( 'out_of_range', __( 'Please choose a value within the range.', 'craftroq-forms' ) );
 		}
 
-		$steps = ( (float) $value - $min ) / $step;
-		if ( abs( $steps - round( $steps ) ) > 1e-9 ) {
+		if ( ! self::is_on_step( (float) $value, $step, $min ) ) {
 			return new \WP_Error( 'out_of_range', __( 'Please choose a value within the range.', 'craftroq-forms' ) );
 		}
 

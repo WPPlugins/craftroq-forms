@@ -29,6 +29,8 @@ final class SaveResume {
 	public const QUERY_ARG = 'crforms_resume';
 
 	private const MAX_PAIRS        = 500;
+	private const PAIRS_PER_FIELD  = 20;
+	private const MAX_BYTES        = 65536;
 	private const MAX_VALUE_LENGTH = 10000;
 	private const SAVES_PER_HOUR   = 30;
 	private const EMAILS_PER_HOUR  = 5;
@@ -92,12 +94,23 @@ final class SaveResume {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Public endpoint like the submission itself; see Handler. The token is the secret.
 		$form = $this->form( isset( $_POST['form_id'] ) ? absint( $_POST['form_id'] ) : 0 );
 
-		if ( ! empty( $_POST['crforms_hp'] ) || ! $this->within_limit( 'save', self::SAVES_PER_HOUR ) ) {
+		// No time token here: drafts have no retry step, so an expired token on a long-cached page would
+		// stop visitors saving. The per-IP limit and the size caps below bound what a bot can store.
+		if ( ! empty( $_POST['crforms_hp'] ) || ! crforms_rate_limit( 'draft_save', self::SAVES_PER_HOUR, HOUR_IN_SECONDS ) ) {
 			$this->fail( __( 'Your answers could not be saved. Please try again later.', 'craftroq-forms' ) );
 		}
 
-		$raw   = isset( $_POST['draft'] ) && is_string( $_POST['draft'] ) ? json_decode( wp_unslash( $_POST['draft'] ), true ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each pair is checked in clean_pairs().
-		$pairs = $this->clean_pairs( $form, is_array( $raw ) ? $raw : array() );
+		$max_bytes = self::max_bytes();
+		$draft     = isset( $_POST['draft'] ) && is_string( $_POST['draft'] ) ? wp_unslash( $_POST['draft'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON; each pair is checked in clean_pairs().
+
+		// Escaping can make the sent JSON longer than the stored one, so allow some room before decoding.
+		$too_long = strlen( $draft ) > $max_bytes * 4;
+		$raw      = $too_long ? null : json_decode( $draft, true );
+		$pairs    = $this->clean_pairs( $form, is_array( $raw ) ? $raw : array() );
+
+		if ( $too_long || strlen( (string) wp_json_encode( $pairs ) ) > $max_bytes ) {
+			$this->fail( __( 'Your answers are too long to save. Please send the form instead.', 'craftroq-forms' ) );
+		}
 
 		$page_url = isset( $_POST['page_url'] ) && is_string( $_POST['page_url'] ) ? $this->page_url( esc_url_raw( wp_unslash( $_POST['page_url'] ) ) ) : '';
 		if ( '' === $page_url ) {
@@ -174,7 +187,7 @@ final class SaveResume {
 			$this->fail( __( 'This link has expired. Please save the form again.', 'craftroq-forms' ) );
 		}
 
-		if ( $draft['emails_sent'] >= self::EMAILS_PER_DRAFT || ! $this->within_limit( 'email', self::EMAILS_PER_HOUR ) || ! $this->within_site_limit() ) {
+		if ( $draft['emails_sent'] >= self::EMAILS_PER_DRAFT || ! crforms_rate_limit( 'draft_email', self::EMAILS_PER_HOUR, HOUR_IN_SECONDS ) || ! $this->within_site_limit() ) {
 			$this->fail( __( 'Too many emails were sent for this form. Please copy the link instead.', 'craftroq-forms' ) );
 		}
 
@@ -249,13 +262,12 @@ final class SaveResume {
 	private function form( int $form_id ): Form {
 		$form = $this->plugin->forms()->find( $form_id );
 
-		if ( ! $form || 'trash' === $form->status || ( ! $form->is_published() && ! current_user_can( crforms_capability() ) ) || ! self::enabled_for( $form ) ) {
+		if ( ! $form || ! $form->is_viewable() || ! self::enabled_for( $form ) ) {
 			$this->fail( __( 'This form is not available.', 'craftroq-forms' ) );
 		}
 
-		/** This filter is documented in src/Frontend/Renderer.php */
-		$unavailable = apply_filters( 'crforms_form_availability', null, $form );
-		if ( is_string( $unavailable ) && '' !== $unavailable ) {
+		$unavailable = $form->unavailable_message();
+		if ( '' !== $unavailable ) {
 			$this->fail( wp_strip_all_tags( $unavailable ) );
 		}
 
@@ -271,15 +283,33 @@ final class SaveResume {
 	 */
 	private function clean_pairs( Form $form, array $raw ): array {
 		$allowed = array();
+		$budget  = 0;
 		foreach ( $form->fields as $field ) {
 			$type = $this->plugin->fields()->for_field( $field );
 			if ( $type && $type->is_input() && ! $type->accepts_files() && 'signature' !== $type->type() ) {
 				$allowed[ (int) ( $field['id'] ?? 0 ) ] = true;
+
+				// A repeater sends one value per cell, a checkbox list one per ticked choice; other fields a few (address parts).
+				$budget += 'repeater' === $type->type()
+					? max( 1, min( 50, (int) ( $field['max_rows'] ?? 10 ) ) ) * max( 1, count( (array) ( $field['columns'] ?? array() ) ) )
+					: max( self::PAIRS_PER_FIELD, count( (array) ( $field['choices'] ?? array() ) ) );
 			}
 		}
 
+		/**
+		 * Filters how many name/value pairs a saved draft of a form may hold.
+		 *
+		 * @param int  $max  Default: 20 per field, a repeater's rows times its columns, at most 500.
+		 * @param Form $form Form.
+		 */
+		$max = max( 0, (int) apply_filters( 'crforms_draft_max_pairs', min( self::MAX_PAIRS, $budget ), $form ) );
+
 		$pairs = array();
-		foreach ( array_slice( $raw, 0, self::MAX_PAIRS ) as $pair ) {
+		foreach ( $raw as $pair ) {
+			if ( count( $pairs ) >= $max ) {
+				break;
+			}
+
 			if ( ! is_array( $pair ) || ! isset( $pair[0], $pair[1] ) || ! is_string( $pair[0] ) || ! is_scalar( $pair[1] ) ) {
 				continue;
 			}
@@ -306,26 +336,15 @@ final class SaveResume {
 	}
 
 	/**
-	 * Counts an action for the visitor's IP and says whether they are under the hourly limit.
-	 *
-	 * @param string $action Action name.
-	 * @param int    $limit  Allowed per hour.
+	 * Largest saved draft, in bytes of JSON.
 	 */
-	private function within_limit( string $action, int $limit ): bool {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		/** This filter is documented in src/Submission/Handler.php */
-		$ip = (string) apply_filters( 'crforms_visitor_ip', $ip );
-
-		$key   = 'crforms_draft_' . $action . '_' . md5( $ip );
-		$count = (int) get_transient( $key );
-
-		if ( $count >= $limit ) {
-			return false;
-		}
-
-		set_transient( $key, $count + 1, HOUR_IN_SECONDS );
-
-		return true;
+	private static function max_bytes(): int {
+		/**
+		 * Filters the largest draft that can be saved, in bytes.
+		 *
+		 * @param int $bytes Default 65536 (64 KB).
+		 */
+		return max( 1024, (int) apply_filters( 'crforms_draft_max_bytes', self::MAX_BYTES ) );
 	}
 
 	/**
@@ -339,15 +358,8 @@ final class SaveResume {
 		 * @param int $limit Emails per hour. Default 50.
 		 */
 		$limit = max( 1, (int) apply_filters( 'crforms_draft_emails_per_hour', self::EMAILS_PER_SITE ) );
-		$count = (int) get_transient( 'crforms_draft_email_site' );
 
-		if ( $count >= $limit ) {
-			return false;
-		}
-
-		set_transient( 'crforms_draft_email_site', $count + 1, HOUR_IN_SECONDS );
-
-		return true;
+		return crforms_rate_limit( 'draft_email_site', $limit, HOUR_IN_SECONDS, false );
 	}
 
 	/**

@@ -54,11 +54,55 @@ final class Mailer {
 			return;
 		}
 
-		foreach ( (array) $form->setting( 'notifications', array() ) as $index => $notification ) {
-			if ( is_array( $notification ) && ! empty( $notification['enabled'] ) ) {
+		$notifications = array_filter( (array) $form->setting( 'notifications', array() ), fn( $notification ) => is_array( $notification ) && ! empty( $notification['enabled'] ) );
+
+		if ( array() === $notifications ) {
+			return;
+		}
+
+		$send = function () use ( $notifications, $entry_id, $form, $data, $context ): void {
+			foreach ( $notifications as $index => $notification ) {
 				$this->send( (array) $notification, (int) $index, $entry_id, $form, $data, $context );
 			}
+		};
+
+		if ( ! $this->can_defer() ) {
+			$send();
+			return;
 		}
+
+		// Send once the visitor has their response, so a slow mail server does not keep them waiting.
+		add_action(
+			'shutdown',
+			function () use ( $send ): void {
+				ignore_user_abort( true );
+				if ( function_exists( 'fastcgi_finish_request' ) ) {
+					fastcgi_finish_request();
+				} elseif ( function_exists( 'litespeed_finish_request' ) ) {
+					litespeed_finish_request();
+				}
+				$send();
+			},
+			// After other shutdown work that may still print output, such as page caches.
+			1000
+		);
+	}
+
+	/**
+	 * Whether notifications can wait until the response has been sent.
+	 */
+	private function can_defer(): bool {
+		// Only for a visitor's submission; add-ons that send later (e.g. after a payment) send right away.
+		$can = doing_action( 'crforms_submission_complete' )
+			&& ( function_exists( 'fastcgi_finish_request' ) || function_exists( 'litespeed_finish_request' ) );
+
+		/**
+		 * Filters whether notifications are sent after the response, on servers
+		 * that can finish a response early (PHP-FPM, LiteSpeed).
+		 *
+		 * @param bool $defer Default true on those servers during a submission.
+		 */
+		return (bool) apply_filters( 'crforms_defer_notifications', $can );
 	}
 
 	/**

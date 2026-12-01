@@ -21,6 +21,7 @@
 	var apiFetch = window.wp.apiFetch;
 	var reduceMotion = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 	var EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+	var FLIP_LIMIT = 60;
 
 	var state = {
 		form: clone( data.form ),
@@ -186,16 +187,18 @@
 	 * field from its old position to its new one.
 	 */
 	function flip( change ) {
+		// Measuring every field twice forces layout; on long forms that costs more than the animation is worth.
+		if ( reduceMotion || state.form.fields.length > FLIP_LIMIT ) {
+			change();
+			return;
+		}
+
 		var before = {};
 		all( root, '.crb-field[data-id]' ).forEach( function ( el ) {
 			before[ el.dataset.id ] = el.getBoundingClientRect();
 		} );
 
 		change();
-
-		if ( reduceMotion ) {
-			return;
-		}
 
 		all( root, '.crb-field[data-id]' ).forEach( function ( el ) {
 			var old = before[ el.dataset.id ];
@@ -386,8 +389,9 @@
 
 	function toast( message, options ) {
 		options = options || {};
+		var isError = options.type === 'error';
 		var stack = root.querySelector( '.crb-toasts' );
-		var item = h( 'div', { class: 'crb-toast is-' + ( options.type || 'info' ), role: 'status' }, [
+		var item = h( 'div', { class: 'crb-toast is-' + ( options.type || 'info' ), role: isError ? 'alert' : 'status' }, [
 			icon( options.icon || ( options.type === 'error' ? 'alert' : 'check-circle' ), 18 ),
 			h( 'span', { text: message } ),
 		] );
@@ -416,11 +420,30 @@
 			} ) );
 		}
 
+		// Errors stay until dismissed, so they can be read at any pace.
+		if ( isError ) {
+			item.appendChild( h( 'button', {
+				type: 'button',
+				class: 'crb-toast__close',
+				title: __( 'Dismiss', 'craftroq-forms' ),
+				'aria-label': __( 'Dismiss', 'craftroq-forms' ),
+				on: { click: dismiss },
+			}, [ icon( 'x', 15 ) ] ) );
+		}
+
 		stack.appendChild( item );
 		while ( stack.children.length > 3 ) {
 			stack.firstChild.remove();
 		}
-		setTimeout( dismiss, options.duration || ( options.action ? 6000 : 2600 ) );
+		if ( ! isError ) {
+			setTimeout( dismiss, options.duration || ( options.action ? 6000 : 2600 ) );
+		}
+	}
+
+	function clearErrorToasts() {
+		all( root, '.crb-toast.is-error' ).forEach( function ( item ) {
+			item.remove();
+		} );
 	}
 
 	/* =========================================================
@@ -428,8 +451,9 @@
 	 * ======================================================= */
 
 	function insertAtCursor( input, text ) {
-		var start = input.selectionStart || input.value.length;
-		var end = input.selectionEnd || input.value.length;
+		// A caret at 0 is a real position, so test the type rather than truthiness.
+		var start = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+		var end = typeof input.selectionEnd === 'number' ? input.selectionEnd : input.value.length;
 		input.value = input.value.slice( 0, start ) + text + input.value.slice( end );
 		input.focus();
 		input.selectionStart = input.selectionEnd = start + text.length;
@@ -498,14 +522,18 @@
 			button.setAttribute( 'aria-expanded', 'true' );
 		} );
 
-		document.addEventListener( 'click', function ( event ) {
-			if ( ! wrap.contains( event.target ) ) {
-				close();
-			}
-		} );
-
 		return wrap;
 	}
+
+	// One listener for every picker: one per picker would pile up, since panels are redrawn often.
+	document.addEventListener( 'click', function ( event ) {
+		Array.prototype.forEach.call( document.querySelectorAll( '.crb-tags.is-open' ), function ( wrap ) {
+			if ( ! wrap.contains( event.target ) ) {
+				wrap.classList.remove( 'is-open' );
+				wrap.querySelector( '.crb-tags-button' ).setAttribute( 'aria-expanded', 'false' );
+			}
+		} );
+	} );
 
 	/* =========================================================
 	 * Controls
@@ -692,6 +720,47 @@
 		return h( 'p', { class: 'crb-notice', text: control.text || '' } );
 	};
 
+	/**
+	 * Move up / down buttons for a row in a list, so rows can be reordered
+	 * without dragging. move is called with (index, -1 or 1).
+	 */
+	function moveButtons( index, count, upLabel, downLabel, move ) {
+		return h( 'span', { class: 'crb-move' }, [
+			h( 'button', {
+				type: 'button',
+				class: 'crb-move__button',
+				title: upLabel,
+				'aria-label': upLabel,
+				disabled: index === 0,
+				dataset: { move: 'up' },
+				on: { click: function () { move( index, -1 ); } },
+			}, [ icon( 'chevron-up', 13 ) ] ),
+			h( 'button', {
+				type: 'button',
+				class: 'crb-move__button',
+				title: downLabel,
+				'aria-label': downLabel,
+				disabled: index === count - 1,
+				dataset: { move: 'down' },
+				on: { click: function () { move( index, 1 ); } },
+			}, [ icon( 'chevron-down', 13 ) ] ),
+		] );
+	}
+
+	/** After a redraw, puts focus back on the move button just used (or its pair at either end). */
+	function focusMoveButton( rowEl, delta ) {
+		if ( ! rowEl ) {
+			return;
+		}
+		var button = rowEl.querySelector( '[data-move="' + ( delta < 0 ? 'up' : 'down' ) + '"]' );
+		if ( ! button || button.disabled ) {
+			button = rowEl.querySelector( '[data-move="' + ( delta < 0 ? 'down' : 'up' ) + '"]' );
+		}
+		if ( button ) {
+			button.focus();
+		}
+	}
+
 	controls.choices = function ( control, value, change, ctx ) {
 		var choices = Array.isArray( value ) ? clone( value ) : [];
 		var list = h( 'ul', { class: 'crb-choices' } );
@@ -772,6 +841,7 @@
 
 			return h( 'li', { class: 'crb-choices__row', dataset: { index: String( index ) } }, [
 				h( 'span', { class: 'crb-handle', 'aria-hidden': 'true' }, [ icon( 'grip', 16 ) ] ),
+				moveButtons( index, choices.length, __( 'Move choice up', 'craftroq-forms' ), __( 'Move choice down', 'craftroq-forms' ), move ),
 				def,
 				label,
 				val,
@@ -782,7 +852,8 @@
 					'aria-label': __( 'Remove choice', 'craftroq-forms' ),
 					disabled: choices.length <= 1,
 					on: {
-						click: function () {
+						click: function ( event ) {
+							event.currentTarget.disabled = true;
 							var rowEl = list.children[ index ];
 							animate( rowEl, [ { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(12px)' } ], { duration: 160, fill: 'forwards' } ).finished.then( function () {
 								choices.splice( index, 1 );
@@ -800,6 +871,17 @@
 			choices.forEach( function ( choice, index ) {
 				list.appendChild( row( choice, index ) );
 			} );
+		}
+
+		function move( index, delta ) {
+			var target = index + delta;
+			if ( target < 0 || target >= choices.length ) {
+				return;
+			}
+			choices.splice( target, 0, choices.splice( index, 1 )[ 0 ] );
+			commit();
+			draw();
+			focusMoveButton( list.children[ target ], delta );
 		}
 
 		draw();
@@ -836,7 +918,8 @@
 					}
 					choices = bulk.value.split( '\n' ).map( function ( line ) { return line.trim(); } ).filter( Boolean ).map( function ( line ) {
 						var existing = choices.filter( function ( c ) { return c.label === line; } )[ 0 ];
-						return existing || { label: line, value: '', selected: false };
+						// Copy, so two identical lines don't end up sharing one choice.
+						return existing ? Object.assign( {}, existing ) : { label: line, value: '', selected: false };
 					} );
 					if ( ! choices.length ) {
 						choices = [ { label: '', value: '', selected: false } ];
@@ -914,6 +997,7 @@
 							},
 						}, [ h( 'span', { class: 'crb-repeater__chevron' }, [ icon( 'chevron-right', 16 ) ] ), titleEl ] ),
 						stateEl,
+						moveButtons( index, rows.length, __( 'Move up', 'craftroq-forms' ), __( 'Move down', 'craftroq-forms' ), move ),
 						h( 'button', {
 							type: 'button',
 							class: 'crb-icon-button',
@@ -934,7 +1018,8 @@
 							title: __( 'Delete', 'craftroq-forms' ),
 							'aria-label': __( 'Delete', 'craftroq-forms' ),
 							on: {
-								click: function () {
+								click: function ( event ) {
+									event.currentTarget.disabled = true;
 									animate( rowEl, [ { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.98)' } ], { duration: 180, fill: 'forwards' } ).finished.then( function () {
 										var removed = rows.splice( index, 1 )[ 0 ];
 										open = -1;
@@ -979,6 +1064,22 @@
 					},
 				},
 			}, [ icon( 'plus', 16 ), control.add_label || __( 'Add', 'craftroq-forms' ) ] ) );
+		}
+
+		function move( index, delta ) {
+			var target = index + delta;
+			if ( target < 0 || target >= rows.length ) {
+				return;
+			}
+			rows.splice( target, 0, rows.splice( index, 1 )[ 0 ] );
+			if ( open === index ) {
+				open = target;
+			} else if ( open === target ) {
+				open = index;
+			}
+			commit();
+			draw();
+			focusMoveButton( wrap.children[ target ], delta );
 		}
 
 		draw();
@@ -1398,7 +1499,7 @@
 				iconButton( 'keyboard', __( 'Keyboard shortcuts (?)', 'craftroq-forms' ), 'shortcuts', { on: { click: toggleShortcuts } } ),
 				h( 'a', { href: data.entriesUrl, class: 'crb-btn crb-btn--ghost' }, [ icon( 'inbox', 16 ), h( 'span', { class: 'crb-btn__text', text: __( 'Entries', 'craftroq-forms' ) } ) ] ),
 				h( 'button', { type: 'button', class: 'crb-btn crb-btn--secondary', on: { click: preview } }, [ icon( 'eye', 16 ), h( 'span', { class: 'crb-btn__text', text: __( 'Preview', 'craftroq-forms' ) } ) ] ),
-				h( 'button', { type: 'button', class: 'crb-btn crb-btn--primary crb-save', on: { click: function () { save(); } } }, [
+				h( 'button', { type: 'button', class: 'crb-btn crb-btn--primary crb-save', on: { click: function () { save().catch( function () {} ); } } }, [
 					h( 'span', { class: 'crb-save__spinner', 'aria-hidden': 'true' } ),
 					h( 'span', { class: 'crb-save__check', 'aria-hidden': 'true' }, [ icon( 'check', 16 ) ] ),
 					h( 'span', { class: 'crb-save__text', text: __( 'Save', 'craftroq-forms' ) } ),
@@ -1736,7 +1837,10 @@
 		all( root, '.crb-field' ).forEach( function ( el ) {
 			var selected = parseInt( el.dataset.id, 10 ) === id;
 			el.classList.toggle( 'is-selected', selected );
-			el.setAttribute( 'aria-pressed', selected ? 'true' : 'false' );
+			var button = el.querySelector( '.crb-field__select' );
+			if ( button ) {
+				button.setAttribute( 'aria-pressed', selected ? 'true' : 'false' );
+			}
 		} );
 		renderSidebar( clear( root.querySelector( '.crb-sidebar' ) ), direction );
 
@@ -1789,11 +1893,23 @@
 		}
 
 		var container = h( 'div', { class: 'crb-controls' } );
+		var warning = h( 'div', { class: 'crb-callout crb-field-warning', 'aria-live': 'polite' } );
+
+		function checkField() {
+			var problem = fieldProblem( field );
+			warning.hidden = ! problem;
+			warning.textContent = '';
+			if ( problem ) {
+				warning.appendChild( icon( 'alert', 18 ) );
+				warning.appendChild( h( 'span', { text: problem } ) );
+			}
+		}
 
 		function draw() {
 			renderControls( container, config.controls, field, function () {
 				markDirty();
 				refreshField( field.id );
+				checkField();
 			}, {
 				prefix: 'crb-field-' + field.id,
 				field: field,
@@ -1816,8 +1932,46 @@
 			body.appendChild( seg );
 		}
 
+		body.appendChild( warning );
 		body.appendChild( container );
+		checkField();
 		draw();
+	}
+
+	/**
+	 * A setup mistake the visitor would trip over, or ''.
+	 */
+	function fieldProblem( field ) {
+		function blank( value ) {
+			return value === undefined || value === null || String( value ).trim() === '';
+		}
+
+		if ( field.type === 'number' && ! blank( field.min ) && ! blank( field.max ) && Number( field.min ) > Number( field.max ) ) {
+			return __( 'The minimum is larger than the maximum, so no number can be entered.', 'craftroq-forms' );
+		}
+
+		if ( field.type === 'date' && ! blank( field.min_date ) && ! blank( field.max_date ) ) {
+			var now = new Date();
+			var today = now.getFullYear() + '-' + ( '0' + ( now.getMonth() + 1 ) ).slice( -2 ) + '-' + ( '0' + now.getDate() ).slice( -2 );
+			var min = String( field.min_date ).trim().toLowerCase() === 'today' ? today : String( field.min_date ).trim();
+			var max = String( field.max_date ).trim().toLowerCase() === 'today' ? today : String( field.max_date ).trim();
+			// YYYY-MM-DD strings compare in date order.
+			if ( /^\d{4}-\d{2}-\d{2}$/.test( min ) && /^\d{4}-\d{2}-\d{2}$/.test( max ) && min > max ) {
+				return __( 'The earliest date is after the latest date, so no date can be picked.', 'craftroq-forms' );
+			}
+		}
+
+		var hasChoices = [ 'radio', 'checkbox', 'select' ].indexOf( field.type ) !== -1 || ( field.type === 'product' && [ 'radio', 'select' ].indexOf( field.product_type ) !== -1 );
+		if ( hasChoices ) {
+			var filled = ( Array.isArray( field.choices ) ? field.choices : [] ).some( function ( choice ) {
+				return choice && ( ! blank( choice.label ) || ! blank( choice.value ) );
+			} );
+			if ( ! filled ) {
+				return __( 'Add at least one choice, or visitors will have nothing to pick.', 'craftroq-forms' );
+			}
+		}
+
+		return '';
 	}
 
 	/* =========================================================
@@ -1951,13 +2105,21 @@
 			}, [ icon( 'trash', 15 ) ] ),
 		] );
 
+		// The field is a group so its action buttons are not nested in another
+		// button. Keyboard users select it with this button, which covers the
+		// field but lets mouse clicks through (pointer-events: none).
+		var selectButton = h( 'button', {
+			type: 'button',
+			class: 'crb-field__select',
+			'aria-label': fieldLabel( field ) + ' (' + ( config ? config.label : field.type ) + ')',
+			'aria-pressed': selected ? 'true' : 'false',
+		} );
+
 		var el = h( 'div', {
 			class: 'crb-field crb-w-' + width + ( selected ? ' is-selected' : '' ) + ( config ? '' : ' is-missing' ),
 			dataset: { id: String( field.id ), type: field.type },
-			tabindex: '0',
-			role: 'button',
+			role: 'group',
 			'aria-label': fieldLabel( field ),
-			'aria-pressed': selected ? 'true' : 'false',
 			on: {
 				click: function ( event ) {
 					if ( event.target.closest( '.crb-field__actions' ) || event.target.isContentEditable ) {
@@ -1965,6 +2127,10 @@
 					}
 					if ( state.selected !== field.id ) {
 						select( field.id );
+					}
+					// Keep focus on the canvas so Delete and the arrow keys act on this field.
+					if ( event.target !== selectButton ) {
+						selectButton.focus( { preventScroll: true } );
 					}
 				},
 				dblclick: function ( event ) {
@@ -1975,6 +2141,7 @@
 				},
 			},
 		}, [
+			selectButton,
 			h( 'span', { class: 'crb-field__badge' }, [ icon( config ? config.icon : 'lock', 12 ), h( 'span', { text: config ? config.label : field.type } ) ] ),
 			h( 'div', { class: 'crb-field__body' }, [ fieldPreview( field ) ] ),
 			actions,
@@ -2037,7 +2204,11 @@
 		var field = findField( id );
 		var old = root.querySelector( '.crb-field[data-id="' + id + '"]' );
 		if ( field && old ) {
+			var hadFocus = old.querySelector( '.crb-field__select' ) === document.activeElement;
 			old.replaceWith( canvasField( field ) );
+			if ( hadFocus ) {
+				focusField( id );
+			}
 		}
 	}
 
@@ -2061,15 +2232,100 @@
 		toast( __( 'Field duplicated', 'craftroq-forms' ), { icon: 'copy' } );
 	}
 
-	function removeField( id ) {
+	/**
+	 * Where a field is referenced: {field:ID} tags in other fields and in the
+	 * form settings, and field pickers set to it. Returns readable places.
+	 */
+	function fieldUsage( id ) {
+		var tag = '{field:' + id + '}';
+		var places = [];
+
+		function uses( def, value ) {
+			if ( def && def.type === 'field_select' && parseInt( value, 10 ) === id ) {
+				return true;
+			}
+			return value !== undefined && JSON.stringify( value ).indexOf( tag ) !== -1;
+		}
+
+		function quote( text ) {
+			return '“' + text + '”';
+		}
+
+		state.form.fields.forEach( function ( other ) {
+			if ( other.id === id ) {
+				return;
+			}
+			var defs = ( fieldType( other.type ) || {} ).controls || {};
+			Object.keys( other ).forEach( function ( key ) {
+				if ( key !== 'id' && uses( defs[ key ], other[ key ] ) ) {
+					places.push( quote( fieldLabel( other ) ) + ': ' + ( defs[ key ] && defs[ key ].label ? defs[ key ].label : key ) );
+				}
+			} );
+		} );
+
+		var known = {};
+		Object.keys( data.settingsSections ).forEach( function ( sectionId ) {
+			var section = data.settingsSections[ sectionId ];
+			var defs = section.controls || {};
+			Object.keys( defs ).forEach( function ( key ) {
+				var def = defs[ key ];
+				var value = state.form.settings[ key ];
+				known[ key ] = true;
+				if ( def.type === 'repeater' && Array.isArray( value ) ) {
+					value.forEach( function ( row, index ) {
+						var name = row[ def.title_key ] || ( def.label + ' ' + ( index + 1 ) );
+						Object.keys( row ).forEach( function ( sub ) {
+							var subDef = ( def.controls || {} )[ sub ];
+							if ( uses( subDef, row[ sub ] ) ) {
+								places.push( def.label + ' ' + quote( name ) + ': ' + ( subDef && subDef.label ? subDef.label : sub ) );
+							}
+						} );
+					} );
+				} else if ( uses( def, value ) ) {
+					places.push( section.label + ': ' + ( def.label || key ) );
+				}
+			} );
+		} );
+
+		// Settings no section shows, e.g. from an add-on that is switched off.
+		Object.keys( state.form.settings ).forEach( function ( key ) {
+			if ( ! known[ key ] && uses( null, state.form.settings[ key ] ) ) {
+				places.push( __( 'Settings', 'craftroq-forms' ) + ': ' + key );
+			}
+		} );
+
+		return places;
+	}
+
+	function removeField( id, confirmed ) {
 		var field = findField( id );
 		if ( ! field ) {
 			return;
 		}
+
+		var places = confirmed ? [] : fieldUsage( id );
+		if ( places.length ) {
+			openDialog( 'delete-field', __( 'Delete a field that is in use?', 'craftroq-forms' ), h( 'div', { class: 'crb-dialog__body' }, [
+				h( 'p', { text: __( 'Other parts of this form use this field. They will stop working until you update them.', 'craftroq-forms' ) } ),
+				h( 'p', { class: 'crb-dialog__label', text: __( 'Used in:', 'craftroq-forms' ) } ),
+				h( 'ul', { class: 'crb-dialog__list' }, places.map( function ( place ) {
+					return h( 'li', { text: place } );
+				} ) ),
+			] ), [
+				{ label: __( 'Cancel', 'craftroq-forms' ) },
+				{ label: __( 'Delete field', 'craftroq-forms' ), danger: true, fn: function () { removeField( id, true ); } },
+			] );
+			return;
+		}
+
 		var el = root.querySelector( '.crb-field[data-id="' + id + '"]' );
 		var index = fieldIndex( id );
 
 		var done = function () {
+			// A second delete of the same field (double-click, key repeat) lands here after the first removed it.
+			if ( fieldIndex( id ) < 0 ) {
+				return;
+			}
 			state.form.fields.splice( fieldIndex( id ), 1 );
 			if ( state.selected === id ) {
 				state.selected = null;
@@ -2083,6 +2339,10 @@
 				action: {
 					label: __( 'Undo', 'craftroq-forms' ),
 					fn: function () {
+						// Ctrl+Z may already have brought it back.
+						if ( findField( field.id ) ) {
+							return;
+						}
 						state.form.fields.splice( Math.min( index, state.form.fields.length ), 0, field );
 						markDirty( true );
 						state.selected = field.id;
@@ -2115,11 +2375,20 @@
 		state.form.fields.splice( target, 0, moved );
 		markDirty( true );
 		flip( render );
-		var el = root.querySelector( '.crb-field[data-id="' + id + '"]' );
+		var el = focusField( id );
 		if ( el ) {
-			el.focus( { preventScroll: true } );
 			el.scrollIntoView( { block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' } );
 		}
+	}
+
+	/** Focuses a canvas field's select button. Returns the field element. */
+	function focusField( id ) {
+		var el = root.querySelector( '.crb-field[data-id="' + id + '"]' );
+		var button = el && el.querySelector( '.crb-field__select' );
+		if ( button ) {
+			button.focus( { preventScroll: true } );
+		}
+		return el;
 	}
 
 	/* =========================================================
@@ -2208,16 +2477,116 @@
 	}
 
 	/* =========================================================
-	 * Shortcuts dialog
+	 * Dialogs
 	 * ======================================================= */
 
+	var activeDialog = null;
+
+	function closeDialog() {
+		if ( ! activeDialog ) {
+			return;
+		}
+		var current = activeDialog;
+		activeDialog = null;
+		document.removeEventListener( 'keydown', current.onKey, true );
+		current.backdrop.classList.add( 'is-leaving' );
+		setTimeout( function () {
+			current.backdrop.remove();
+		}, 180 );
+		// Back to what opened it, unless that is gone (a deleted field, a redrawn panel).
+		if ( current.trigger && current.trigger.focus && document.body.contains( current.trigger ) ) {
+			current.trigger.focus( { preventScroll: true } );
+		}
+	}
+
+	/**
+	 * A modal dialog: keeps focus inside while open, closes on Escape or a
+	 * click outside, and returns focus to the element that opened it.
+	 *
+	 * @param {string}  name    Identifies the dialog (e.g. 'shortcuts').
+	 * @param {string}  title   Heading.
+	 * @param {Element} content Body.
+	 * @param {Array}   actions Buttons: { label, primary, danger, fn }. Each closes the dialog, then runs fn.
+	 */
+	function openDialog( name, title, content, actions ) {
+		closeDialog();
+
+		var trigger = document.activeElement;
+		var titleId = 'crb-dialog-title-' + name;
+		var box = h( 'div', { class: 'crb-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId }, [
+			h( 'div', { class: 'crb-dialog__head' }, [
+				h( 'h2', { id: titleId, text: title } ),
+				iconButton( 'x', __( 'Close', 'craftroq-forms' ), 'close-dialog', { on: { click: closeDialog } } ),
+			] ),
+			content,
+			actions && actions.length ? h( 'div', { class: 'crb-dialog__actions' }, actions.map( function ( action ) {
+				return h( 'button', {
+					type: 'button',
+					class: 'crb-btn ' + ( action.danger ? 'crb-btn--danger' : ( action.primary ? 'crb-btn--primary' : 'crb-btn--secondary' ) ),
+					text: action.label,
+					on: {
+						click: function () {
+							closeDialog();
+							if ( action.fn ) {
+								action.fn();
+							}
+						},
+					},
+				} );
+			} ) ) : null,
+		] );
+
+		var backdrop = h( 'div', {
+			class: 'crb-dialog-backdrop',
+			on: {
+				click: function ( event ) {
+					if ( event.target === backdrop ) {
+						closeDialog();
+					}
+				},
+			},
+		}, [ box ] );
+
+		function onKey( event ) {
+			if ( event.key === 'Escape' ) {
+				event.preventDefault();
+				event.stopPropagation();
+				closeDialog();
+				return;
+			}
+			if ( event.key !== 'Tab' ) {
+				return;
+			}
+			var focusable = all( box, 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])' );
+			if ( ! focusable.length ) {
+				return;
+			}
+			var first = focusable[ 0 ];
+			var last = focusable[ focusable.length - 1 ];
+			if ( ! box.contains( document.activeElement ) ) {
+				event.preventDefault();
+				first.focus();
+			} else if ( event.shiftKey && document.activeElement === first ) {
+				event.preventDefault();
+				last.focus();
+			} else if ( ! event.shiftKey && document.activeElement === last ) {
+				event.preventDefault();
+				first.focus();
+			}
+		}
+
+		activeDialog = { name: name, backdrop: backdrop, trigger: trigger, onKey: onKey };
+		// Capture phase, so Escape closes the dialog before the builder's own shortcuts see it.
+		document.addEventListener( 'keydown', onKey, true );
+		root.appendChild( backdrop );
+
+		var initial = box.querySelector( '.crb-dialog__actions .crb-btn--primary, .crb-dialog__actions .crb-btn--secondary' ) || box.querySelector( '.crb-tool' );
+		initial.focus();
+	}
+
 	function toggleShortcuts() {
-		var existing = root.querySelector( '.crb-dialog-backdrop' );
-		if ( existing ) {
-			existing.classList.add( 'is-leaving' );
-			setTimeout( function () {
-				existing.remove();
-			}, 180 );
+		if ( activeDialog && activeDialog.name === 'shortcuts' ) {
+			closeDialog();
 			return;
 		}
 
@@ -2235,29 +2604,9 @@
 			[ [ 'Esc' ], __( 'Deselect / close', 'craftroq-forms' ) ],
 		];
 
-		var backdrop = h( 'div', {
-			class: 'crb-dialog-backdrop',
-			on: {
-				click: function ( event ) {
-					if ( event.target === backdrop ) {
-						toggleShortcuts();
-					}
-				},
-			},
-		}, [
-			h( 'div', { class: 'crb-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': __( 'Keyboard shortcuts', 'craftroq-forms' ) }, [
-				h( 'div', { class: 'crb-dialog__head' }, [
-					h( 'h2', { text: __( 'Keyboard shortcuts', 'craftroq-forms' ) } ),
-					iconButton( 'x', __( 'Close', 'craftroq-forms' ), 'close-dialog', { on: { click: toggleShortcuts } } ),
-				] ),
-				h( 'dl', { class: 'crb-shortcuts' }, rows.map( function ( row ) {
-					return h( 'div', null, [ h( 'dt', null, row[ 0 ].map( function ( key ) { return h( 'kbd', { text: key } ); } ) ), h( 'dd', { text: row[ 1 ] } ) ] );
-				} ) ),
-			] ),
-		] );
-
-		root.appendChild( backdrop );
-		backdrop.querySelector( '.crb-tool' ).focus();
+		openDialog( 'shortcuts', __( 'Keyboard shortcuts', 'craftroq-forms' ), h( 'dl', { class: 'crb-shortcuts' }, rows.map( function ( row ) {
+			return h( 'div', null, [ h( 'dt', null, row[ 0 ].map( function ( key ) { return h( 'kbd', { text: key } ); } ) ), h( 'dd', { text: row[ 1 ] } ) ] );
+		} ) ) );
 	}
 
 	/* =========================================================
@@ -2272,8 +2621,8 @@
 		var label = root.querySelector( '.crb-save-state' );
 
 		if ( button ) {
-			button.disabled = state.saving;
-			button.classList.toggle( 'is-saving', state.saving );
+			button.disabled = !! state.saving;
+			button.classList.toggle( 'is-saving', !! state.saving );
 			button.classList.toggle( 'is-dirty', state.dirty );
 			button.querySelector( '.crb-save__text' ).textContent = state.saving ? __( 'Saving', 'craftroq-forms' ) : ( state.dirty ? __( 'Save', 'craftroq-forms' ) : __( 'Saved', 'craftroq-forms' ) );
 		}
@@ -2284,15 +2633,17 @@
 		}
 	}
 
-	function save() {
+	/**
+	 * Saves the form. Pass { overwrite: true } to save over changes made
+	 * elsewhere since this builder loaded the form.
+	 */
+	function save( options ) {
 		if ( state.saving ) {
-			return Promise.resolve();
+			return state.saving;
 		}
 
-		state.saving = true;
-		updateSaveState();
-
-		return apiFetch( {
+		var sent = snapshot();
+		state.saving = apiFetch( {
 			path: data.restPath,
 			method: 'POST',
 			data: {
@@ -2300,14 +2651,34 @@
 				status: state.form.status,
 				fields: state.form.fields,
 				settings: state.form.settings,
+				// The version this builder started from; the server refuses the save if it has moved on.
+				updated_at: state.form.updated_at || '',
+				force: !! ( options && options.overwrite === true ),
 			},
 		} ).then( function ( form ) {
-			// Keep what the server stored: it cleans every value.
-			state.form.fields = form.fields;
-			state.form.settings = form.settings;
-			state.form.title = form.title;
+			if ( ! form || ! Array.isArray( form.fields ) ) {
+				throw new Error( __( 'The form could not be saved.', 'craftroq-forms' ) );
+			}
 			state.saving = false;
-			state.dirty = false;
+			// The stored version is now this one, whatever happens to the local edits below.
+			state.form.updated_at = form.updated_at;
+			clearErrorToasts();
+			// Keep what the server stored (it cleans every value), unless something was edited while
+			// the request was out: then keep those edits and stay unsaved.
+			if ( snapshot() === sent ) {
+				// Copy into the existing objects: the open options and settings panels are bound to them.
+				form.fields.forEach( function ( field, index ) {
+					if ( state.form.fields[ index ] ) {
+						replaceContents( state.form.fields[ index ], field );
+					} else {
+						state.form.fields.push( field );
+					}
+				} );
+				state.form.fields.length = form.fields.length;
+				replaceContents( state.form.settings, form.settings );
+				state.form.title = form.title;
+				state.dirty = false;
+			}
 			updateSaveState();
 
 			var button = root.querySelector( '.crb-save' );
@@ -2329,9 +2700,48 @@
 		} ).catch( function ( error ) {
 			state.saving = false;
 			updateSaveState();
-			toast( ( error && error.message ) || __( 'The form could not be saved.', 'craftroq-forms' ), { type: 'error' } );
+			if ( error && error.code === 'crforms_conflict' ) {
+				showConflict();
+			} else {
+				toast( ( error && error.message ) || __( 'The form could not be saved.', 'craftroq-forms' ), { type: 'error' } );
+			}
 			throw error;
 		} );
+		updateSaveState();
+
+		return state.saving;
+	}
+
+	/** Someone saved this form in another tab or session: reload theirs, or keep ours. */
+	function showConflict() {
+		openDialog( 'conflict', __( 'This form was changed elsewhere', 'craftroq-forms' ), h( 'div', { class: 'crb-dialog__body' }, [
+			h( 'p', { text: __( 'Someone saved this form in another tab or browser after you opened it. Your changes have not been saved.', 'craftroq-forms' ) } ),
+			h( 'p', { text: __( 'Reload to get the latest version (your unsaved changes here will be lost), or overwrite it with your version (their changes will be lost).', 'craftroq-forms' ) } ),
+		] ), [
+			{
+				label: __( 'Reload latest version', 'craftroq-forms' ),
+				primary: true,
+				fn: function () {
+					// Leaving on purpose: skip the unsaved-changes prompt.
+					state.dirty = false;
+					window.location.reload();
+				},
+			},
+			{
+				label: __( 'Overwrite with my version', 'craftroq-forms' ),
+				danger: true,
+				fn: function () {
+					save( { overwrite: true } ).catch( function () {} );
+				},
+			},
+		] );
+	}
+
+	function replaceContents( target, source ) {
+		Object.keys( target ).forEach( function ( key ) {
+			delete target[ key ];
+		} );
+		Object.assign( target, source );
 	}
 
 	function preview() {
@@ -2379,7 +2789,15 @@
 
 		if ( mod && key === 's' ) {
 			event.preventDefault();
-			save();
+			save().catch( function () {} ); // The error toast is already shown.
+			return;
+		}
+
+		// An open dialog handles its own keys (Escape, Tab); the builder waits behind it.
+		if ( activeDialog ) {
+			if ( key === '?' && activeDialog.name === 'shortcuts' ) {
+				closeDialog();
+			}
 			return;
 		}
 
@@ -2409,15 +2827,13 @@
 		}
 
 		if ( key === 'escape' ) {
-			if ( root.querySelector( '.crb-dialog-backdrop' ) ) {
-				toggleShortcuts();
-			} else if ( state.selected !== null ) {
+			if ( state.selected !== null ) {
 				select( null );
 			}
 			return;
 		}
 
-		if ( state.tab !== 'fields' || root.querySelector( '.crb-dialog-backdrop' ) ) {
+		if ( state.tab !== 'fields' ) {
 			return;
 		}
 
@@ -2434,10 +2850,15 @@
 			return;
 		}
 
+		// Delete and the arrow keys act on the canvas only, never on a focused button in the side panel.
+		// Redrawing the canvas (duplicate, save, undo, sorting) drops focus to <body>; the keys still belong to the canvas then.
+		var onCanvas = event.target === document.body || !! ( event.target.closest && event.target.closest( '.crb-main' ) );
+
 		if ( state.selected === null ) {
-			if ( key === 'arrowdown' && state.form.fields.length && event.target.closest( '.crb' ) ) {
+			if ( key === 'arrowdown' && state.form.fields.length && onCanvas ) {
 				event.preventDefault();
 				select( state.form.fields[ 0 ].id, true );
+				focusField( state.form.fields[ 0 ].id );
 			}
 			return;
 		}
@@ -2447,6 +2868,8 @@
 		if ( mod && key === 'd' ) {
 			event.preventDefault();
 			duplicateField( state.selected );
+		} else if ( ! onCanvas ) {
+			return;
 		} else if ( key === 'delete' || key === 'backspace' ) {
 			event.preventDefault();
 			removeField( state.selected );
@@ -2458,10 +2881,7 @@
 			var next = state.form.fields[ index + ( key === 'arrowup' ? -1 : 1 ) ];
 			if ( next ) {
 				select( next.id, true );
-				var el = root.querySelector( '.crb-field[data-id="' + next.id + '"]' );
-				if ( el ) {
-					el.focus( { preventScroll: true } );
-				}
+				focusField( next.id );
 			}
 		}
 	}

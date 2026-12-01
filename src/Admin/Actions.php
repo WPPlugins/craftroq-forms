@@ -18,6 +18,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Actions {
 
+	use HandlesRequests;
+
 	/**
 	 * Constructor.
 	 *
@@ -91,15 +93,6 @@ final class Actions {
 	}
 
 	/**
-	 * Stops unless the current user may manage forms.
-	 */
-	private function authorize(): void {
-		if ( ! current_user_can( crforms_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'craftroq-forms' ), 403 );
-		}
-	}
-
-	/**
 	 * Redirects to an admin page with a notice.
 	 *
 	 * @param string               $url    URL.
@@ -119,7 +112,7 @@ final class Actions {
 	 * Creates a form from a template and opens the builder.
 	 */
 	public function create_form(): void {
-		$this->authorize();
+		self::authorize();
 		check_admin_referer( 'crforms_create_form' );
 
 		$template = $this->plugin->templates()->get( isset( $_POST['template'] ) ? sanitize_key( $_POST['template'] ) : 'blank' );
@@ -148,7 +141,7 @@ final class Actions {
 	 * Duplicates, trashes, restores, deletes, activates or deactivates a form.
 	 */
 	public function form_action(): void {
-		$this->authorize();
+		self::authorize();
 
 		$action  = isset( $_GET['do'] ) ? sanitize_key( $_GET['do'] ) : '';
 		$form_id = isset( $_GET['form_id'] ) ? absint( $_GET['form_id'] ) : 0;
@@ -169,12 +162,12 @@ final class Actions {
 				break;
 
 			case 'trash':
-				$forms->update( $form_id, array( 'status' => 'trash' ) );
+				$forms->change_status( $form_id, 'trash' );
 				$this->back( $list, 'form_trashed' );
 				break;
 
 			case 'restore':
-				$forms->update( $form_id, array( 'status' => 'draft' ) );
+				$forms->change_status( $form_id, 'restore' );
 				$this->back( add_query_arg( 'status', 'trash', $list ), 'form_restored' );
 				break;
 
@@ -185,7 +178,7 @@ final class Actions {
 
 			case 'activate':
 			case 'deactivate':
-				$forms->update( $form_id, array( 'status' => 'activate' === $action ? 'publish' : 'draft' ) );
+				$forms->change_status( $form_id, $action );
 				$this->back( $list, 'forms_updated', array( 'crforms_count' => 1 ) );
 				break;
 		}
@@ -197,7 +190,7 @@ final class Actions {
 	 * Stars, marks, trashes, restores or deletes one entry.
 	 */
 	public function entry_action(): void {
-		$this->authorize();
+		self::authorize();
 
 		$action   = isset( $_GET['do'] ) ? sanitize_key( $_GET['do'] ) : '';
 		$entry_id = isset( $_GET['entry_id'] ) ? absint( $_GET['entry_id'] ) : 0;
@@ -268,7 +261,7 @@ final class Actions {
 	 * Adds a private note to an entry.
 	 */
 	public function add_note(): void {
-		$this->authorize();
+		self::authorize();
 
 		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
 		check_admin_referer( 'crforms_add_note_' . $entry_id );
@@ -292,7 +285,7 @@ final class Actions {
 	 * Deletes a note of an entry.
 	 */
 	public function delete_note(): void {
-		$this->authorize();
+		self::authorize();
 
 		$entry_id = isset( $_GET['entry_id'] ) ? absint( $_GET['entry_id'] ) : 0;
 		$note_id  = isset( $_GET['note_id'] ) ? absint( $_GET['note_id'] ) : 0;
@@ -313,7 +306,7 @@ final class Actions {
 	 * Saves one settings tab.
 	 */
 	public function save_settings(): void {
-		$this->authorize();
+		self::authorize();
 		check_admin_referer( 'crforms_save_settings' );
 
 		$tab = isset( $_POST['tab'] ) ? sanitize_key( $_POST['tab'] ) : 'general';
@@ -338,7 +331,7 @@ final class Actions {
 	 * Streams the entries of a form as CSV.
 	 */
 	public function export_entries(): void {
-		$this->authorize();
+		self::authorize();
 		check_admin_referer( 'crforms_export_entries' );
 
 		$form_id = isset( $_REQUEST['form_id'] ) ? absint( $_REQUEST['form_id'] ) : 0;
@@ -364,7 +357,7 @@ final class Actions {
 	 * Downloads forms as JSON.
 	 */
 	public function export_forms(): void {
-		$this->authorize();
+		self::authorize();
 		check_admin_referer( 'crforms_export_forms' );
 
 		$ids   = isset( $_POST['form_ids'] ) ? array_map( 'absint', (array) $_POST['form_ids'] ) : array();
@@ -402,7 +395,7 @@ final class Actions {
 	 * Imports forms from a JSON export.
 	 */
 	public function import_forms(): void {
-		$this->authorize();
+		self::authorize();
 		check_admin_referer( 'crforms_import_forms' );
 
 		$tools = admin_url( 'admin.php?page=craftroq-forms-tools' );

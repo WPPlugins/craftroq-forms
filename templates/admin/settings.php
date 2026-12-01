@@ -69,7 +69,7 @@ $crforms_settings = crforms()?->settings();
 								<div class="crf-row"<?php echo $crforms_show ? ' data-show="' . esc_attr( (string) $crforms_show ) . '"' : ''; ?>>
 									<div class="crf-row__label">
 										<?php if ( 'checkbox' === $crforms_type ) : ?>
-											<?php echo esc_html( (string) $crforms_field['label'] ); ?>
+											<span id="<?php echo esc_attr( $crforms_id . '-label' ); ?>"><?php echo esc_html( (string) $crforms_field['label'] ); ?></span>
 										<?php else : ?>
 											<label for="<?php echo esc_attr( $crforms_id ); ?>"><?php echo esc_html( (string) $crforms_field['label'] ); ?></label>
 										<?php endif; ?>
@@ -78,9 +78,9 @@ $crforms_settings = crforms()?->settings();
 										<?php if ( 'checkbox' === $crforms_type ) : ?>
 											<input type="hidden" name="<?php echo esc_attr( $crforms_name ); ?>" value="0">
 											<label class="crf-toggle" for="<?php echo esc_attr( $crforms_id ); ?>">
-												<input type="checkbox" id="<?php echo esc_attr( $crforms_id ); ?>" name="<?php echo esc_attr( $crforms_name ); ?>" value="1" data-setting="<?php echo esc_attr( $crforms_key ); ?>" <?php checked( (bool) $crforms_value ); ?>>
+												<input type="checkbox" id="<?php echo esc_attr( $crforms_id ); ?>" name="<?php echo esc_attr( $crforms_name ); ?>" value="1" data-setting="<?php echo esc_attr( $crforms_key ); ?>" aria-labelledby="<?php echo esc_attr( $crforms_id . '-label' . ( empty( $crforms_field['help'] ) ? '' : ' ' . $crforms_id . '-help' ) ); ?>" <?php checked( (bool) $crforms_value ); ?>>
 												<span class="crf-toggle__track" aria-hidden="true"></span>
-												<span class="crf-toggle__text"><?php echo esc_html( (string) ( $crforms_field['help'] ?? '' ) ); ?></span>
+												<span class="crf-toggle__text" id="<?php echo esc_attr( $crforms_id . '-help' ); ?>"><?php echo esc_html( (string) ( $crforms_field['help'] ?? '' ) ); ?></span>
 											</label>
 										<?php elseif ( 'select' === $crforms_type ) : ?>
 											<select id="<?php echo esc_attr( $crforms_id ); ?>" name="<?php echo esc_attr( $crforms_name ); ?>" data-setting="<?php echo esc_attr( $crforms_key ); ?>"<?php echo ! empty( $crforms_field['presets'] ) ? ' data-presets="' . esc_attr( (string) wp_json_encode( $crforms_field['presets'] ) ) . '"' : ''; ?>>

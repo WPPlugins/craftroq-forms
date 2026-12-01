@@ -50,6 +50,11 @@ final class Captcha {
 	);
 
 	/**
+	 * Provider worked out in this request, or null.
+	 */
+	private ?string $provider = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Settings $settings Settings.
@@ -60,13 +65,26 @@ final class Captcha {
 	 * The configured provider, or 'none' when it is missing keys.
 	 */
 	public function provider(): string {
+		if ( null !== $this->provider ) {
+			return $this->provider;
+		}
+
 		$provider = (string) $this->settings->get( 'captcha_provider' );
 
 		if ( ! isset( self::PROVIDERS[ $provider ] ) || '' === $this->site_key( $provider ) || '' === $this->secret_key( $provider ) ) {
-			return 'none';
+			$provider = 'none';
 		}
 
+		$this->provider = $provider;
+
 		return $provider;
+	}
+
+	/**
+	 * Forgets the provider worked out earlier, e.g. after the settings changed.
+	 */
+	public function flush(): void {
+		$this->provider = null;
 	}
 
 	/**

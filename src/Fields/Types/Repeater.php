@@ -293,7 +293,7 @@ final class Repeater extends FieldType {
 				} elseif ( 'select' === $column['type'] && ! in_array( $cell, $column['options'], true ) ) {
 					/* translators: %s: row and column */
 					return new \WP_Error( 'cell_choice', sprintf( __( '%s: please choose one of the options.', 'craftroq-forms' ), $where ) );
-				} elseif ( 'date' === $column['type'] && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $cell ) ) {
+				} elseif ( 'date' === $column['type'] && null === self::parse_date( $cell ) ) {
 					/* translators: %s: row and column */
 					return new \WP_Error( 'cell_date', sprintf( __( '%s: please enter a valid date.', 'craftroq-forms' ), $where ) );
 				}
@@ -381,9 +381,10 @@ final class Repeater extends FieldType {
 						'id'       => $id,
 						'name'     => $name,
 						'class'    => 'crforms-input crforms-select',
-						'required' => $column['required'],
+						// Not "required": a row left empty is dropped, so the cell is only required once its row has content (checked in form.js and on the server).
+						'data-required' => $column['required'] ? '1' : null,
 					)
-				) . '><option value="">' . esc_html__( '— Select —', 'craftroq-forms' ) . '</option>';
+				) . '>' . self::select_placeholder();
 				foreach ( $column['options'] as $option ) {
 					$input .= sprintf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $option ), $option === $value ? ' selected' : '', esc_html( $option ) );
 				}
@@ -396,7 +397,7 @@ final class Repeater extends FieldType {
 						'name'     => $name,
 						'value'    => $value,
 						'class'    => 'crforms-input',
-						'required' => $column['required'],
+						'data-required' => $column['required'] ? '1' : null,
 						'step'     => 'number' === $column['type'] ? 'any' : null,
 					)
 				) . '>';

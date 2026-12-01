@@ -23,6 +23,8 @@ if ( ! class_exists( '\WP_List_Table' ) ) {
  */
 final class EntriesTable extends \WP_List_Table {
 
+	use HandlesRequests;
+
 	private const FIELD_COLUMNS = 4;
 
 	private ?Form $form = null;
@@ -123,6 +125,11 @@ final class EntriesTable extends \WP_List_Table {
 			foreach ( $this->field_columns() as $id => $field ) {
 				$columns[ 'field_' . $id ] = esc_html( (string) ( $field['label'] ?? '' ) );
 			}
+			// A form with no columns to show (only hidden or layout fields left) still needs
+			// a column for the entry link and row actions.
+			if ( 2 === count( $columns ) ) {
+				$columns['summary'] = __( 'Entry', 'craftroq-forms' );
+			}
 		} else {
 			$columns['summary'] = __( 'Entry', 'craftroq-forms' );
 			$columns['form']    = __( 'Form', 'craftroq-forms' );
@@ -205,38 +212,49 @@ final class EntriesTable extends \WP_List_Table {
 			return;
 		}
 
-		check_admin_referer( 'bulk-entries' );
+		list( $ids, $back ) = $this->bulk_request( 'bulk-entries', 'entry', admin_url( 'admin.php?page=craftroq-forms-entries' ) );
 
-		if ( ! current_user_can( crforms_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'craftroq-forms' ), 403 );
-		}
-
-		$ids     = isset( $_REQUEST['entry'] ) ? array_map( 'absint', (array) $_REQUEST['entry'] ) : array();
 		$entries = $this->plugin->entries();
-		$back    = remove_query_arg( array( 'action', 'action2', 'entry', '_wpnonce', '_wp_http_referer', 'crforms_notice', 'crforms_count' ), wp_get_referer() ? wp_get_referer() : admin_url( 'admin.php?page=craftroq-forms-entries' ) );
+		// Updates report rows that changed, so marking read entries as read would say 0; count the selection instead.
+		$count = $entries->count(
+			array(
+				'ids'    => $ids,
+				'status' => 'any',
+			)
+		);
 
-		if ( array() === $ids ) {
-			wp_safe_redirect( add_query_arg( 'crforms_notice', 'nothing_selected', $back ) );
-			exit;
-		}
-
-		$count = match ( $action ) {
+		$changed = match ( $action ) {
 			'read', 'unread', 'trash' => $entries->set_status( $ids, $action ),
 			'star', 'unstar'          => $entries->set_starred( $ids, 'star' === $action ),
 			'restore'                 => $entries->restore( $ids ),
 			'delete'                  => $entries->delete( $ids ),
 		};
 
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'crforms_notice' => 'delete' === $action ? 'entries_deleted' : 'entries_updated',
-					'crforms_count'  => $count,
-				),
-				$back
-			)
+		if ( 'delete' === $action ) {
+			$count = $changed;
+		}
+
+		$notices = array(
+			'trash'   => 'entries_trashed',
+			'restore' => 'entries_restored',
+			'delete'  => 'entries_deleted',
 		);
-		exit;
+
+		$this->bulk_done( $back, $notices[ $action ] ?? 'entries_updated', $count, $entries->count( $this->list_args() ), $this->get_items_per_page( 'crforms_entries_per_page', 20 ) );
+	}
+
+	/**
+	 * Filters of the current view and search.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function list_args(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- List filters.
+		return $this->filters( $this->view() ) + array(
+			'search' => isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '',
+			'order'  => isset( $_REQUEST['order'] ) ? sanitize_key( $_REQUEST['order'] ) : 'desc',
+		);
+		// phpcs:enable
 	}
 
 	/**
@@ -244,12 +262,7 @@ final class EntriesTable extends \WP_List_Table {
 	 */
 	public function prepare_items(): void {
 		$per_page = $this->get_items_per_page( 'crforms_entries_per_page', 20 );
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- List filters.
-		$args = $this->filters( $this->view() ) + array(
-			'search' => isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '',
-			'order'  => isset( $_REQUEST['order'] ) ? sanitize_key( $_REQUEST['order'] ) : 'desc',
-		);
-		// phpcs:enable
+		$args     = $this->list_args();
 
 		$this->items = $this->plugin->entries()->query(
 			$args + array(
@@ -373,41 +386,17 @@ final class EntriesTable extends \WP_List_Table {
 	 * @return array{title: string, email: string, initials: string, snippet: string, seed: string}
 	 */
 	private function identity( Entry $item ): array {
-		$tags    = $this->plugin->smart_tags();
-		$name    = '';
-		$email   = '';
-		$parts   = array();
-		$skipped = array( 'hidden', 'signature', 'file', 'consent', 'page_break', 'section', 'html' );
-
-		foreach ( $item->data as $data ) {
-			if ( ! is_array( $data ) ) {
-				continue;
-			}
-			$type = (string) ( $data['type'] ?? '' );
-			$text = trim( $tags->format( $data, null, false ) );
-
-			if ( '' === $text ) {
-				continue;
-			}
-			if ( 'name' === $type && '' === $name ) {
-				$name = $text;
-				continue;
-			}
-			if ( 'email' === $type && '' === $email ) {
-				$email = $text;
-				continue;
-			}
-			if ( ! in_array( $type, $skipped, true ) && count( $parts ) < 3 ) {
-				$parts[] = str_replace( "\n", ' ', $text );
-			}
-		}
+		$tags   = $this->plugin->smart_tags();
+		$sender = $item->sender( fn( array $data ): string => $tags->format( $data, null, false ) );
+		$name   = $sender['name'];
+		$email  = $sender['email'];
+		$parts  = $sender['parts'];
 
 		if ( '' === $name && '' === $email && array() !== $parts ) {
 			$name = (string) array_shift( $parts );
 		}
 
-		/* translators: %d: entry ID */
-		$title   = '' !== $name ? $name : ( '' !== $email ? $email : sprintf( __( 'Entry #%d', 'craftroq-forms' ), $item->id ) );
+		$title   = '' !== $name ? $name : ( '' !== $email ? $email : $item->fallback_title() );
 		$snippet = implode( ' · ', array_filter( array( '' !== $name ? $email : '', ...$parts ) ) );
 
 		$source   = '' !== $name ? $name : $email;
@@ -480,15 +469,13 @@ final class EntriesTable extends \WP_List_Table {
 	 * @param Entry $item Entry.
 	 */
 	protected function column_date( $item ): string {
-		$recent = time() - $item->timestamp() < WEEK_IN_SECONDS;
-
 		return sprintf(
 			'<time class="crf-when" datetime="%1$s" title="%2$s"><span class="crf-when__main">%3$s</span><span class="crf-when__sub">%4$s</span></time>',
 			esc_attr( gmdate( 'c', $item->timestamp() ) ),
 			esc_attr( $item->date() ),
 			/* translators: %s: human readable time difference */
-			esc_html( $recent ? sprintf( __( '%s ago', 'craftroq-forms' ), human_time_diff( $item->timestamp() ) ) : wp_date( (string) get_option( 'date_format' ), $item->timestamp() ) ),
-			esc_html( wp_date( $recent ? 'M j, ' . get_option( 'time_format' ) : (string) get_option( 'time_format' ), $item->timestamp() ) )
+			esc_html( self::time_ago( $item->timestamp(), __( '%s ago', 'craftroq-forms' ), '%s' ) ),
+			esc_html( wp_date( self::is_recent( $item->timestamp() ) ? 'M j, ' . get_option( 'time_format' ) : (string) get_option( 'time_format' ), $item->timestamp() ) )
 		);
 	}
 

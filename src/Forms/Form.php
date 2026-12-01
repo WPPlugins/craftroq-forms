@@ -125,6 +125,29 @@ final class Form {
 	}
 
 	/**
+	 * Whether the current visitor may see and send the form: it is active, or
+	 * it is inactive and they manage forms (so they can test it in the preview).
+	 */
+	public function is_viewable(): bool {
+		return 'trash' !== $this->status && ( $this->is_published() || current_user_can( crforms_capability() ) );
+	}
+
+	/**
+	 * The message an add-on shows in place of the form (closed, full, scheduled), or '' when it is open.
+	 */
+	public function unavailable_message(): string {
+		/**
+		 * Filters whether a form is open. Return a message to show it instead of the form.
+		 *
+		 * @param string|null $message Null when the form is open.
+		 * @param Form        $form    Form.
+		 */
+		$message = apply_filters( 'crforms_form_availability', null, $this );
+
+		return is_string( $message ) ? $message : '';
+	}
+
+	/**
 	 * Shortcode that embeds the form.
 	 */
 	public function shortcode(): string {

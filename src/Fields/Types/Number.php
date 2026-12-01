@@ -80,9 +80,11 @@ class Number extends Text {
 	 * {@inheritDoc}
 	 */
 	protected function input_attributes( array $field ): array {
+		[ $min, $max ] = self::numeric_limits( $field['min'] ?? null, $field['max'] ?? null );
+
 		return array(
-			'min'       => is_numeric( $field['min'] ?? null ) ? $field['min'] : null,
-			'max'       => is_numeric( $field['max'] ?? null ) ? $field['max'] : null,
+			'min'       => null !== $min ? $field['min'] : null,
+			'max'       => null !== $max ? $field['max'] : null,
 			'step'      => is_numeric( $field['step'] ?? null ) && (float) $field['step'] > 0 ? $field['step'] : 'any',
 			'inputmode' => 'decimal',
 		);
@@ -98,26 +100,22 @@ class Number extends Text {
 			return new \WP_Error( 'not_numeric', __( 'Please enter a number.', 'craftroq-forms' ) );
 		}
 
-		$number = (float) $value;
+		$number        = (float) $value;
+		[ $min, $max ] = self::numeric_limits( $field['min'] ?? null, $field['max'] ?? null );
 
-		if ( is_numeric( $field['min'] ?? null ) && $number < (float) $field['min'] ) {
+		if ( null !== $min && $number < $min ) {
 			/* translators: %s: minimum value */
 			return new \WP_Error( 'too_small', sprintf( __( 'Please enter a number of at least %s.', 'craftroq-forms' ), $field['min'] ) );
 		}
 
-		if ( is_numeric( $field['max'] ?? null ) && $number > (float) $field['max'] ) {
+		if ( null !== $max && $number > $max ) {
 			/* translators: %s: maximum value */
 			return new \WP_Error( 'too_large', sprintf( __( 'Please enter a number no greater than %s.', 'craftroq-forms' ), $field['max'] ) );
 		}
 
-		$step = (float) ( $field['step'] ?? 0 );
-		if ( $step > 0 ) {
-			$base  = is_numeric( $field['min'] ?? null ) ? (float) $field['min'] : 0.0;
-			$steps = ( $number - $base ) / $step;
-			if ( abs( $steps - round( $steps ) ) > 1e-9 ) {
-				/* translators: %s: step size */
-				return new \WP_Error( 'step', sprintf( __( 'Please enter a value in steps of %s.', 'craftroq-forms' ), $field['step'] ) );
-			}
+		if ( ! self::is_on_step( $number, (float) ( $field['step'] ?? 0 ), $min ?? 0.0 ) ) {
+			/* translators: %s: step size */
+			return new \WP_Error( 'step', sprintf( __( 'Please enter a value in steps of %s.', 'craftroq-forms' ), $field['step'] ) );
 		}
 
 		return $value;

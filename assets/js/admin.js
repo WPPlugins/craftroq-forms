@@ -12,6 +12,16 @@
 		return Array.prototype.slice.call( ( root || document ).querySelectorAll( selector ) );
 	}
 
+	function setStar( star, starred ) {
+		star.classList.toggle( 'is-starred', starred );
+		star.setAttribute( 'aria-pressed', starred ? 'true' : 'false' );
+		star.href = starred ? star.dataset.unstar : star.dataset.star;
+		var label = star.querySelector( '.crforms-star__label' );
+		if ( label ) {
+			label.textContent = starred ? label.dataset.on : label.dataset.off;
+		}
+	}
+
 	function toast( message ) {
 		var el = document.querySelector( '.crf-toast' );
 		if ( ! el ) {
@@ -45,6 +55,22 @@
 		return Promise.resolve();
 	}
 
+	// Deleting forms deletes their entries too, so say how many.
+	function bulkDeleteMessage( form ) {
+		var boxes = form ? all( 'input[name="form[]"]:checked', form ) : [];
+		if ( ! boxes.length || ! i18n.confirmDeleteForms ) {
+			return i18n.confirmDelete || 'Are you sure?';
+		}
+		var entries = boxes.reduce( function ( sum, box ) {
+			return sum + ( parseInt( box.dataset.entries, 10 ) || 0 );
+		}, 0 );
+		var formatter = window.Intl ? new Intl.NumberFormat() : null;
+		var format = function ( n ) {
+			return formatter ? formatter.format( n ) : String( n );
+		};
+		return i18n.confirmDeleteForms.replace( '%1$s', format( boxes.length ) ).replace( '%2$s', format( entries ) );
+	}
+
 	/* ---------- Clicks ---------- */
 
 	document.addEventListener( 'click', function ( event ) {
@@ -66,17 +92,18 @@
 		if ( star && window.fetch ) {
 			event.preventDefault();
 			var starred = ! star.classList.contains( 'is-starred' );
-			star.classList.toggle( 'is-starred', starred );
-			star.setAttribute( 'aria-pressed', starred ? 'true' : 'false' );
+			setStar( star, starred );
 			star.classList.remove( 'is-popping' );
 			void star.offsetWidth;
 			star.classList.add( 'is-popping' );
-			var label = star.querySelector( '.crforms-star__label' );
-			if ( label ) {
-				label.textContent = starred ? label.dataset.on : label.dataset.off;
-			}
-			fetch( starred ? star.dataset.star : star.dataset.unstar, { credentials: 'same-origin' } );
-			star.href = starred ? star.dataset.unstar : star.dataset.star;
+			// Put it back if the change was not saved (expired link, logged out, server error).
+			fetch( starred ? star.dataset.star : star.dataset.unstar, { credentials: 'same-origin' } ).then( function ( response ) {
+				if ( ! response.ok ) {
+					throw new Error( response.status );
+				}
+			} ).catch( function () {
+				setStar( star, ! starred );
+			} );
 			return;
 		}
 
@@ -98,7 +125,7 @@
 		}
 
 		var confirmLink = event.target.closest( '.crforms-confirm' );
-		if ( confirmLink && ! window.confirm( i18n.confirmDelete || 'Are you sure?' ) ) {
+		if ( confirmLink && ! window.confirm( confirmLink.dataset.confirm || i18n.confirmDelete || 'Are you sure?' ) ) {
 			event.preventDefault();
 			return;
 		}
@@ -106,7 +133,7 @@
 		var bulkApply = event.target.closest( '#doaction, #doaction2' );
 		if ( bulkApply ) {
 			var select = document.getElementById( bulkApply.id === 'doaction' ? 'bulk-action-selector-top' : 'bulk-action-selector-bottom' );
-			if ( select && select.value === 'delete' && ! window.confirm( i18n.confirmDelete || 'Are you sure?' ) ) {
+			if ( select && select.value === 'delete' && ! window.confirm( bulkDeleteMessage( bulkApply.form ) ) ) {
 				event.preventDefault();
 			}
 		}
@@ -250,6 +277,22 @@
 				empty.hidden = shown > 0;
 			}
 		} );
+
+		// Enter in the name or search box would submit with the first button, always the blank
+		// template, even when it is filtered out. Move to the first matching template instead.
+		[ search, document.getElementById( 'crforms-new-title' ) ].forEach( function ( input ) {
+			if ( input ) {
+				input.addEventListener( 'keydown', function ( event ) {
+					if ( event.key === 'Enter' ) {
+						event.preventDefault();
+						var first = all( '.crforms-template' ).filter( function ( card ) { return ! card.hidden; } )[ 0 ];
+						if ( first ) {
+							first.focus();
+						}
+					}
+				} );
+			}
+		} );
 	}
 
 	/* ---------- Import drop zone ---------- */
@@ -309,6 +352,14 @@
 	/* ---------- Entry paging with arrow keys ---------- */
 
 	document.addEventListener( 'keydown', function ( event ) {
+		// The status switch is a link, so give it the Space key a switch is expected to take.
+		if ( event.key === ' ' && event.target.closest && event.target.closest( '.crf-switch' ) ) {
+			event.preventDefault();
+			if ( ! event.repeat ) {
+				event.target.closest( '.crf-switch' ).click();
+			}
+			return;
+		}
 		if ( event.target.closest( 'input, textarea, select, [contenteditable]' ) || event.metaKey || event.ctrlKey || event.altKey ) {
 			return;
 		}

@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Installer {
 
-	public const DB_VERSION = '4';
+	public const DB_VERSION = '5';
 	public const OPTION     = 'crforms_db_version';
 
 	/**
@@ -63,6 +63,7 @@ final class Installer {
 				status varchar(20) NOT NULL DEFAULT 'unread',
 				starred tinyint(1) NOT NULL DEFAULT 0,
 				data longtext NOT NULL,
+				search_text longtext,
 				user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				ip varchar(45) NOT NULL DEFAULT '',
 				user_agent varchar(255) NOT NULL DEFAULT '',
@@ -70,6 +71,7 @@ final class Installer {
 				created_at datetime NOT NULL,
 				PRIMARY KEY  (id),
 				KEY form_status (form_id,status),
+				KEY status (status),
 				KEY created_at (created_at)
 			) $charset;
 			CREATE TABLE {$prefix}crforms_entrymeta (
@@ -100,6 +102,12 @@ final class Installer {
 			) $charset;"
 		);
 
+		// Entries stored before 1.3 get their search text filled in batches on WP-Cron.
+		$wpdb = $this->wpdb;
+		if ( $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE search_text IS NULL LIMIT 1', $prefix . 'crforms_entries' ) ) ) {
+			Entries\EntryRepository::schedule_backfill();
+		}
+
 		( new Settings() )->upgrade_secrets();
 		Uploads\Uploads::protect_existing();
 		update_option( self::OPTION, self::DB_VERSION );
@@ -120,9 +128,10 @@ final class Installer {
 		delete_option( Settings::OPTION );
 		delete_option( Notifications\Smtp::LOG_OPTION );
 		delete_option( Admin\ReviewNotice::INSTALLED_OPTION );
+		delete_option( Uploads\Uploads::ORPHANS_OPTION );
 		delete_metadata( 'user', 0, Admin\ReviewNotice::USER_META, '', true );
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s', $wpdb->options, $wpdb->esc_like( '_transient_crforms_' ) . '%', $wpdb->esc_like( '_transient_timeout_crforms_' ) . '%' ) );
-		wp_clear_scheduled_hook( Entries\Retention::HOOK );
+		self::unschedule();
 
 		// Files visitors uploaded with their entries.
 		$dir = trailingslashit( wp_upload_dir( null, false )['basedir'] ) . Uploads\Uploads::DIR;
@@ -133,5 +142,45 @@ final class Installer {
 				$wp_filesystem->delete( $dir, true );
 			}
 		}
+	}
+
+	/**
+	 * Removes the plugin's scheduled events from the current site.
+	 */
+	public static function unschedule(): void {
+		wp_clear_scheduled_hook( Entries\Retention::HOOK );
+		wp_clear_scheduled_hook( Entries\EntryRepository::BACKFILL_HOOK );
+	}
+
+	/**
+	 * Runs a callback on every site of the network, or once on a single site.
+	 *
+	 * @param callable $callback Called with no arguments while each site is switched to.
+	 */
+	public static function for_each_site( callable $callback ): void {
+		if ( ! is_multisite() ) {
+			$callback();
+			return;
+		}
+
+		$offset = 0;
+		do {
+			$ids = get_sites(
+				array(
+					'fields'     => 'ids',
+					'network_id' => get_current_network_id(),
+					'number'     => 100,
+					'offset'     => $offset,
+				)
+			);
+
+			foreach ( $ids as $id ) {
+				switch_to_blog( (int) $id );
+				$callback();
+				restore_current_blog();
+			}
+
+			$offset += 100;
+		} while ( 100 === count( $ids ) );
 	}
 }

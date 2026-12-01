@@ -12,25 +12,34 @@
 	var blockEditor = wp.blockEditor;
 	var ServerSideRender = wp.serverSideRender;
 	var config = window.crformsBlock || {};
+	// Only people who can manage forms get links to the builder. Older pages
+	// that don't pass the flag keep the links.
+	var canManage = config.canManage !== false;
 
+	/**
+	 * The forms list: { forms: null while loading, else an array; error: message or ''. }
+	 */
 	function useForms() {
-		var state = useState( null );
-		var forms = state[ 0 ];
-		var setForms = state[ 1 ];
+		var state = useState( { forms: null, error: '' } );
+		var result = state[ 0 ];
+		var setResult = state[ 1 ];
 
 		useEffect( function () {
-			wp.apiFetch( { path: '/craftroq-forms/v1/forms' } ).then( setForms, function () {
-				setForms( [] );
+			wp.apiFetch( { path: '/craftroq-forms/v1/forms' } ).then( function ( forms ) {
+				setResult( { forms: Array.isArray( forms ) ? forms : [], error: '' } );
+			}, function ( error ) {
+				setResult( { forms: [], error: ( error && error.message ) || __( 'The forms could not be loaded.', 'craftroq-forms' ) } );
 			} );
 		}, [] );
 
-		return forms;
+		return result;
 	}
 
 	function Edit( props ) {
 		var attributes = props.attributes;
 		var setAttributes = props.setAttributes;
-		var forms = useForms();
+		var result = useForms();
+		var forms = result.forms;
 		var blockProps = blockEditor.useBlockProps();
 
 		var options = [ { value: 0, label: __( '— Select a form —', 'craftroq-forms' ) } ].concat(
@@ -74,7 +83,7 @@
 					},
 					__nextHasNoMarginBottom: true,
 				} ),
-				attributes.formId ? el(
+				attributes.formId && canManage ? el(
 					components.ExternalLink,
 					{ href: config.editUrl + attributes.formId },
 					__( 'Edit this form', 'craftroq-forms' )
@@ -83,6 +92,23 @@
 		);
 
 		if ( ! attributes.formId ) {
+			var instructions = __( 'Choose the form to show.', 'craftroq-forms' );
+			var content = picker;
+
+			if ( result.error ) {
+				instructions = __( 'The forms could not be loaded.', 'craftroq-forms' );
+				content = el( components.Notice, { status: 'error', isDismissible: false }, result.error );
+			} else if ( forms === null ) {
+				content = el( components.Spinner );
+			} else if ( ! forms.length ) {
+				instructions = canManage
+					? __( 'You have no forms yet.', 'craftroq-forms' )
+					: __( 'There are no forms yet. Ask an administrator to create one.', 'craftroq-forms' );
+				content = canManage
+					? el( components.Button, { variant: 'primary', href: config.newFormUrl }, __( 'Create a form', 'craftroq-forms' ) )
+					: null;
+			}
+
 			return el(
 				'div',
 				blockProps,
@@ -92,15 +118,9 @@
 					{
 						icon: 'feedback',
 						label: __( 'CraftRoq Form', 'craftroq-forms' ),
-						instructions: forms && ! forms.length
-							? __( 'You have no forms yet.', 'craftroq-forms' )
-							: __( 'Choose the form to show.', 'craftroq-forms' ),
+						instructions: instructions,
 					},
-					forms === null
-						? el( components.Spinner )
-						: forms.length
-							? picker
-							: el( components.Button, { variant: 'primary', href: config.newFormUrl }, __( 'Create a form', 'craftroq-forms' ) )
+					content
 				)
 			);
 		}

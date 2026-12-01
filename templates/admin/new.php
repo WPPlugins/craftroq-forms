@@ -46,6 +46,16 @@ $crforms_pro_teasers = crforms_is_pro() ? array() : array(
 				$crforms_fields = count( (array) ( $crforms_template['fields'] ?? array() ) );
 				$crforms_blank  = 'blank' === $crforms_id;
 				?>
+				<?php if ( ! empty( $crforms_template['locked'] ) ) : ?>
+					<?php // A template the site cannot use yet (an add-on's, without its licence) links to the upgrade instead of creating a form. ?>
+					<a class="crforms-template is-locked" href="<?php echo esc_url( (string) ( $crforms_template['upgrade_url'] ?? ( crforms_is_pro() ? CRFORMS_PRO_URL : admin_url( 'admin.php?page=craftroq-forms-upgrade' ) ) ) ); ?>" style="animation-delay: <?php echo esc_attr( (string) ( $crforms_index * 0.04 ) ); ?>s" data-search="<?php echo esc_attr( strtolower( $crforms_template['title'] . ' ' . ( $crforms_template['description'] ?? '' ) ) ); ?>">
+						<span class="crforms-template__icon"><?php echo wp_kses( Icons::svg( (string) ( $crforms_template['icon'] ?? 'forms' ), 22 ), Icons::allowed_html() ); ?></span>
+						<span class="crforms-template__title"><?php echo esc_html( (string) $crforms_template['title'] ); ?> <span class="crforms-badge crforms-badge--pro"><?php echo esc_html( (string) ( $crforms_template['badge'] ?? __( 'Pro', 'craftroq-forms' ) ) ); ?></span></span>
+						<span class="crforms-template__text"><?php echo esc_html( (string) ( $crforms_template['description'] ?? '' ) ); ?></span>
+						<span class="crforms-template__cta"><?php esc_html_e( 'Upgrade to use', 'craftroq-forms' ); ?> <?php echo wp_kses( Icons::svg( 'lock', 14 ), Icons::allowed_html() ); ?></span>
+					</a>
+					<?php continue; ?>
+				<?php endif; ?>
 				<button type="submit" name="template" value="<?php echo esc_attr( $crforms_id ); ?>" class="crforms-template<?php echo $crforms_blank ? ' is-blank' : ''; ?>" style="animation-delay: <?php echo esc_attr( (string) ( $crforms_index * 0.04 ) ); ?>s" data-search="<?php echo esc_attr( strtolower( $crforms_template['title'] . ' ' . ( $crforms_template['description'] ?? '' ) ) ); ?>">
 					<span class="crforms-template__icon"><?php echo wp_kses( Icons::svg( (string) ( $crforms_template['icon'] ?? 'forms' ), 22 ), Icons::allowed_html() ); ?></span>
 					<span class="crforms-template__title"><?php echo esc_html( (string) $crforms_template['title'] ); ?></span>

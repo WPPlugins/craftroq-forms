@@ -34,6 +34,14 @@ abstract class ChoiceField extends FieldType {
 	/**
 	 * {@inheritDoc}
 	 */
+	public function is_required( array $field ): bool {
+		// An empty list of choices cannot be answered.
+		return parent::is_required( $field ) && array() !== $this->choices( $field );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	protected function type_controls(): array {
 		return array(
 			'choices' => array(
@@ -117,8 +125,9 @@ abstract class ChoiceField extends FieldType {
 	public function to_text( array $field, mixed $value ): string {
 		$labels = array();
 
+		// Keyed the way stored values were cleaned (see validate()), so a value with a tab, a double space or "<" still finds its label.
 		foreach ( $this->choices( $field ) as $choice ) {
-			$labels[ $choice['value'] ] = $choice['label'];
+			$labels[ sanitize_text_field( $choice['value'] ) ] = $choice['label'];
 		}
 
 		$items = array_map( fn( $item ) => (string) ( $labels[ (string) $item ] ?? $item ), array_filter( (array) $value, 'is_scalar' ) );
@@ -162,9 +171,6 @@ abstract class ChoiceField extends FieldType {
 			// A required radio group needs the attribute on every input; checkboxes are checked server side.
 			if ( 'radio' === $type && ! empty( $ctx['aria']['required'] ) ) {
 				$attributes['required'] = true;
-			}
-			if ( 0 === $index && ! empty( $ctx['aria']['aria-describedby'] ) ) {
-				$attributes['aria-describedby'] = $ctx['aria']['aria-describedby'];
 			}
 
 			$html .= sprintf(

@@ -96,9 +96,13 @@
 		var form = el.closest( 'form' );
 		if ( form && ! form.classList.contains( 'checkout' ) ) {
 			form.addEventListener( 'submit', function ( event ) {
-				if ( v3Input( el ).value ) {
+				// Wait for a token once. If it still can't be had (Google's script blocked or failed), send the form
+				// anyway so the server can show its normal CAPTCHA error, instead of retrying forever.
+				if ( v3Input( el ).value || form.dataset.crfWaited ) {
+					delete form.dataset.crfWaited;
 					return;
 				}
+				form.dataset.crfWaited = '1';
 				event.preventDefault();
 				var submitter = event.submitter;
 				refreshV3( el ).then( function () {

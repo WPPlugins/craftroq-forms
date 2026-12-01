@@ -98,6 +98,15 @@ final class Plugin {
 		( new Installer( $wpdb ) )->maybe_upgrade();
 		EntryRepository::register_meta_table();
 
+		// Cached settings and the CAPTCHA provider go stale when the option changes.
+		$flush = function (): void {
+			$this->settings->flush();
+			$this->captcha->flush();
+		};
+		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook ) {
+			add_action( $hook . Settings::OPTION, $flush, 1, 0 );
+		}
+
 		add_action( 'init', array( $this, 'register_fields' ), 5 );
 
 		$this->renderer->register();

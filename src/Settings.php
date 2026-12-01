@@ -39,6 +39,13 @@ final class Settings {
 	private ?array $values = null;
 
 	/**
+	 * Decrypted secrets, keyed by their stored (encrypted) value.
+	 *
+	 * @var array<string, string>
+	 */
+	private array $decrypted = array();
+
+	/**
 	 * Default values. Kept free of translations so it is safe to read early.
 	 *
 	 * @return array<string, mixed>
@@ -82,6 +89,7 @@ final class Settings {
 			'store_ip'                    => true,
 			'store_user_agent'            => true,
 			'retention_days'              => 0,
+			'protect_files'               => false,
 			'delete_data'                 => false,
 		);
 
@@ -106,7 +114,22 @@ final class Settings {
 		$values = $this->all();
 		$value  = $values[ $key ] ?? null;
 
-		return in_array( $key, self::encrypted_keys(), true ) ? self::decrypt( (string) $value ) : $value;
+		if ( ! in_array( $key, self::encrypted_keys(), true ) ) {
+			return $value;
+		}
+
+		// Decrypting is slow and some secrets are read many times per request.
+		$value = (string) $value;
+
+		return $this->decrypted[ $value ] ??= self::decrypt( $value );
+	}
+
+	/**
+	 * Forgets the cached values, e.g. after the option changed.
+	 */
+	public function flush(): void {
+		$this->values    = null;
+		$this->decrypted = array();
 	}
 
 	/**
@@ -503,6 +526,11 @@ final class Settings {
 						'description' => __( 'Entries older than this are deleted automatically once a day. 0 keeps entries forever.', 'craftroq-forms' ),
 						'min'         => 0,
 						'step'        => 1,
+					),
+					'protect_files'    => array(
+						'type'  => 'checkbox',
+						'label' => __( 'Protect uploaded files', 'craftroq-forms' ),
+						'help'  => __( 'Only users who can manage forms can open uploaded files and signatures; links in emails ask them to log in. Direct links are blocked on Apache. On nginx, also deny access to wp-content/uploads/craftroq-forms in the server configuration.', 'craftroq-forms' ),
 					),
 					'delete_data'      => array(
 						'type'  => 'checkbox',

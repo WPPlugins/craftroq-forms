@@ -260,17 +260,6 @@
 	color: var(--crf-danger);
 }
 
-.crf-btn--pro {
-	background: linear-gradient(135deg, #16a34a, #0d9488);
-	color: #fff;
-}
-
-.crf-btn--pro:hover {
-	color: #fff;
-	filter: brightness(1.05);
-	box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
-}
-
 .crf-btn--sm {
 	height: 32px;
 	padding: 0 12px;
@@ -406,7 +395,6 @@
 }
 
 /* ---------- Cards ---------- */
-.crforms-card,
 .crf-card {
 	margin: 0 0 20px;
 	padding: 24px;
@@ -416,7 +404,6 @@
 	box-shadow: var(--crf-shadow-sm);
 }
 
-.crforms-card__title,
 .crf-card__title {
 	display: flex;
 	align-items: center;
@@ -448,7 +435,6 @@
 .crf-icon-tile--amber { background: var(--crf-warning-50); color: var(--crf-warning); }
 .crf-icon-tile--violet { background: #f5f3ff; color: var(--crf-violet); }
 .crf-icon-tile--sky { background: #f0f9ff; color: #0284c7; }
-.crf-icon-tile--rose { background: #fff1f2; color: #e11d48; }
 
 /* ---------- Stats ---------- */
 .crf-stats {
@@ -1866,10 +1852,6 @@ tr:hover .crf-avatar {
 	margin: 8px 0 0 12px;
 	color: var(--crf-muted);
 	font-size: 12px;
-}
-
-.crforms-settings__intro {
-	color: var(--crf-muted);
 }
 
 /* Email tools */

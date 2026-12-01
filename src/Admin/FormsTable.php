@@ -22,12 +22,21 @@ if ( ! class_exists( '\WP_List_Table' ) ) {
  */
 final class FormsTable extends \WP_List_Table {
 
+	use HandlesRequests;
+
 	/**
 	 * Entry counts keyed by form ID.
 	 *
 	 * @var array<int, int>
 	 */
 	private array $entry_counts = array();
+
+	/**
+	 * Entry counts including the trash, keyed by form ID, for trashed forms.
+	 *
+	 * @var array<int, int>
+	 */
+	private array $all_entry_counts = array();
 
 	/**
 	 * Constructor.
@@ -165,42 +174,46 @@ final class FormsTable extends \WP_List_Table {
 			return;
 		}
 
-		check_admin_referer( 'bulk-forms' );
+		list( $ids, $back ) = $this->bulk_request( 'bulk-forms', 'form', admin_url( 'admin.php?page=craftroq-forms' ) );
 
-		if ( ! current_user_can( crforms_capability() ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'craftroq-forms' ), 403 );
-		}
-
-		$ids   = isset( $_REQUEST['form'] ) ? array_map( 'absint', (array) $_REQUEST['form'] ) : array();
 		$forms = $this->plugin->forms();
-		$back  = remove_query_arg( array( 'action', 'action2', 'form', '_wpnonce', '_wp_http_referer', 'crforms_notice', 'crforms_count' ), wp_get_referer() ? wp_get_referer() : admin_url( 'admin.php?page=craftroq-forms' ) );
-
-		if ( array() === $ids ) {
-			wp_safe_redirect( add_query_arg( 'crforms_notice', 'nothing_selected', $back ) );
-			exit;
-		}
+		$count = 0;
 
 		foreach ( $ids as $id ) {
-			match ( $action ) {
-				'delete'     => $forms->delete( $id ),
-				'restore'    => $forms->update( $id, array( 'status' => 'draft' ) ),
-				'trash'      => $forms->update( $id, array( 'status' => 'trash' ) ),
-				'activate'   => $forms->update( $id, array( 'status' => 'publish' ) ),
-				'deactivate' => $forms->update( $id, array( 'status' => 'draft' ) ),
-				default      => null,
-			};
+			if ( ! $forms->find( $id ) ) {
+				continue;
+			}
+			++$count;
+			if ( 'delete' === $action ) {
+				$forms->delete( $id );
+			} else {
+				$forms->change_status( $id, $action );
+			}
 		}
 
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'crforms_notice' => 'forms_updated',
-					'crforms_count'  => count( $ids ),
-				),
-				$back
-			)
+		$notices = array(
+			'trash'   => 'forms_trashed',
+			'restore' => 'forms_restored',
+			'delete'  => 'forms_deleted',
 		);
-		exit;
+
+		$this->bulk_done( $back, $notices[ $action ] ?? 'forms_updated', $count, $forms->count( $this->list_args() ), $this->get_items_per_page( 'crforms_forms_per_page', 20 ) );
+	}
+
+	/**
+	 * Filters of the current view and search, and the order.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function list_args(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- List filters.
+		return array(
+			'status'  => $this->statuses( $this->status() ),
+			'search'  => isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '',
+			'orderby' => isset( $_REQUEST['orderby'] ) ? sanitize_key( $_REQUEST['orderby'] ) : 'id',
+			'order'   => isset( $_REQUEST['order'] ) ? sanitize_key( $_REQUEST['order'] ) : 'desc',
+		);
+		// phpcs:enable
 	}
 
 	/**
@@ -208,14 +221,7 @@ final class FormsTable extends \WP_List_Table {
 	 */
 	public function prepare_items(): void {
 		$per_page = $this->get_items_per_page( 'crforms_forms_per_page', 20 );
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- List filters.
-		$args = array(
-			'status'  => $this->statuses( $this->status() ),
-			'search'  => isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '',
-			'orderby' => isset( $_REQUEST['orderby'] ) ? sanitize_key( $_REQUEST['orderby'] ) : 'id',
-			'order'   => isset( $_REQUEST['order'] ) ? sanitize_key( $_REQUEST['order'] ) : 'desc',
-		);
-		// phpcs:enable
+		$args     = $this->list_args();
 
 		$this->items        = $this->plugin->forms()->query( $args + array( 'per_page' => $per_page, 'paged' => $this->get_pagenum() ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$this->entry_counts = $this->plugin->entries()->counts_by_form();
@@ -240,6 +246,13 @@ final class FormsTable extends \WP_List_Table {
 			return;
 		}
 
+		// A search or the Active/Inactive view can come up empty while forms exist.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- List filter.
+		if ( ! empty( $_REQUEST['s'] ) || 'all' !== $this->status() ) {
+			esc_html_e( 'No forms found.', 'craftroq-forms' );
+			return;
+		}
+
 		echo '<strong style="display:block;margin-bottom:12px;font-size:15px;color:#0f172a">' . esc_html__( 'No forms yet', 'craftroq-forms' ) . '</strong>';
 		echo '<a class="crf-btn crf-btn--primary" href="' . esc_url( admin_url( 'admin.php?page=craftroq-forms-new' ) ) . '">' . wp_kses( Icons::svg( 'plus', 16 ), Icons::allowed_html() ) . esc_html__( 'Create your first form', 'craftroq-forms' ) . '</a>';
 	}
@@ -251,10 +264,12 @@ final class FormsTable extends \WP_List_Table {
 	 */
 	protected function column_cb( $item ): string {
 		return sprintf(
-			'<label class="screen-reader-text" for="cb-form-%1$d">%2$s</label><input type="checkbox" id="cb-form-%1$d" name="form[]" value="%1$d">',
+			'<label class="screen-reader-text" for="cb-form-%1$d">%2$s</label><input type="checkbox" id="cb-form-%1$d" name="form[]" value="%1$d"%3$s>',
 			$item->id,
 			/* translators: %s: form title */
-			esc_html( sprintf( __( 'Select %s', 'craftroq-forms' ), $item->title ) )
+			esc_html( sprintf( __( 'Select %s', 'craftroq-forms' ), $item->title ) ),
+			// For the bulk "Delete permanently" confirmation.
+			'trash' === $item->status ? ' data-entries="' . esc_attr( (string) $this->all_entries( $item ) ) . '"' : ''
 		);
 	}
 
@@ -269,7 +284,7 @@ final class FormsTable extends \WP_List_Table {
 		if ( 'trash' === $item->status ) {
 			$actions = array(
 				'restore' => sprintf( '<a href="%s">%s</a>', esc_url( Actions::form_action_url( 'restore', $item->id ) ), esc_html__( 'Restore', 'craftroq-forms' ) ),
-				'delete'  => sprintf( '<a href="%s" class="submitdelete crforms-confirm">%s</a>', esc_url( Actions::form_action_url( 'delete', $item->id ) ), esc_html__( 'Delete permanently', 'craftroq-forms' ) ),
+				'delete'  => sprintf( '<a href="%1$s" class="submitdelete crforms-confirm" data-confirm="%2$s">%3$s</a>', esc_url( Actions::form_action_url( 'delete', $item->id ) ), esc_attr( $this->delete_message( $item ) ), esc_html__( 'Delete permanently', 'craftroq-forms' ) ),
 			);
 
 			return $this->title_cell( $item, '<span class="row-title">' . esc_html( $item->title ) . '</span>', $actions );
@@ -285,6 +300,43 @@ final class FormsTable extends \WP_List_Table {
 		);
 
 		return $this->title_cell( $item, sprintf( '<a class="row-title" href="%1$s">%2$s</a>', esc_url( $edit ), esc_html( $item->title ) ), $actions );
+	}
+
+	/**
+	 * Entries of a form, including trashed ones, which are deleted with it.
+	 *
+	 * @param Form $item Form.
+	 */
+	private function all_entries( Form $item ): int {
+		if ( ! isset( $this->all_entry_counts[ $item->id ] ) ) {
+			$this->all_entry_counts[ $item->id ] = $this->plugin->entries()->count(
+				array(
+					'form_id' => $item->id,
+					'status'  => 'any',
+				)
+			);
+		}
+
+		return $this->all_entry_counts[ $item->id ];
+	}
+
+	/**
+	 * Confirmation shown before a form is deleted permanently.
+	 *
+	 * @param Form $item Form.
+	 */
+	private function delete_message( Form $item ): string {
+		$entries = $this->all_entries( $item );
+
+		return 0 === $entries
+			/* translators: %s: form title */
+			? sprintf( __( 'Delete "%s" permanently? This cannot be undone.', 'craftroq-forms' ), $item->title )
+			: sprintf(
+				/* translators: 1: form title, 2: number of entries */
+				_n( 'Delete "%1$s" and its %2$s entry permanently? This cannot be undone.', 'Delete "%1$s" and its %2$s entries permanently? This cannot be undone.', $entries, 'craftroq-forms' ),
+				$item->title,
+				number_format_i18n( $entries )
+			);
 	}
 
 	/**
@@ -304,11 +356,11 @@ final class FormsTable extends \WP_List_Table {
 
 		$updated = (int) strtotime( ( '' !== $item->updated_at ? $item->updated_at : $item->created_at ) . ' UTC' );
 		if ( $updated > 0 ) {
-			$parts[] = time() - $updated < WEEK_IN_SECONDS
-				/* translators: %s: human readable time difference */
-				? sprintf( __( 'Updated %s ago', 'craftroq-forms' ), human_time_diff( $updated ) )
-				/* translators: %s: date */
-				: sprintf( __( 'Updated %s', 'craftroq-forms' ), wp_date( (string) get_option( 'date_format' ), $updated ) );
+			/* translators: %s: human readable time difference */
+			$recent = __( 'Updated %s ago', 'craftroq-forms' );
+			/* translators: %s: date */
+			$older   = __( 'Updated %s', 'craftroq-forms' );
+			$parts[] = self::time_ago( $updated, $recent, $older );
 		}
 
 		return sprintf(

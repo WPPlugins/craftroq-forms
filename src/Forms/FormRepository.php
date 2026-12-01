@@ -186,6 +186,55 @@ final class FormRepository {
 	}
 
 	/**
+	 * Trashes, restores, activates or deactivates a form. Trashing remembers whether the
+	 * form was active, and restoring puts that status back.
+	 *
+	 * @param int    $id     Form ID.
+	 * @param string $action trash, restore, activate or deactivate.
+	 */
+	public function change_status( int $id, string $action ): bool {
+		$form = $this->find( $id );
+
+		if ( ! $form ) {
+			return false;
+		}
+
+		$settings = $form->settings;
+
+		switch ( $action ) {
+			case 'trash':
+				if ( 'trash' === $form->status ) {
+					return true;
+				}
+				$settings['_status_before_trash'] = $form->status;
+				return $this->update(
+					$id,
+					array(
+						'status'   => 'trash',
+						'settings' => $settings,
+					)
+				);
+
+			case 'restore':
+				$status = in_array( $settings['_status_before_trash'] ?? '', array( 'publish', 'draft' ), true ) ? $settings['_status_before_trash'] : 'draft';
+				unset( $settings['_status_before_trash'] );
+				return $this->update(
+					$id,
+					array(
+						'status'   => $status,
+						'settings' => $settings,
+					)
+				);
+
+			case 'activate':
+			case 'deactivate':
+				return $this->update( $id, array( 'status' => 'activate' === $action ? 'publish' : 'draft' ) );
+		}
+
+		return false;
+	}
+
+	/**
 	 * Copies a form. Entries are not copied.
 	 *
 	 * @param int $id Form ID.

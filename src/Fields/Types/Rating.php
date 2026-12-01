@@ -141,8 +141,7 @@ final class Rating extends FieldType {
 		$stars = $this->stars( $field );
 		$html  = '<div class="crforms-rating">';
 
-		// Highest first: the CSS reverses the row so hovering fills the stars to the left.
-		for ( $i = $stars; $i >= 1; $i-- ) {
+		for ( $i = 1; $i <= $stars; $i++ ) {
 			$id = $ctx['id'] . '-' . $i;
 
 			$html .= sprintf(

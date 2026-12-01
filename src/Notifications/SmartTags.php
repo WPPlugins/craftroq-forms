@@ -88,7 +88,7 @@ final class SmartTags {
 			'form_id'           => (string) $form->id,
 			'date'              => wp_date( (string) get_option( 'date_format' ) ),
 			'time'              => wp_date( (string) get_option( 'time_format' ) ),
-			'page_url'          => (string) ( $context['page_url'] ?? $this->current_url() ),
+			'page_url'          => (string) ( $context['page_url'] ?? self::current_url() ),
 			'user_id'           => $user->ID ? (string) $user->ID : '',
 			'user_email'        => $user->ID ? $user->user_email : '',
 			'user_display_name' => $user->ID ? $user->display_name : '',
@@ -227,7 +227,7 @@ final class SmartTags {
 	/**
 	 * URL of the current request.
 	 */
-	private function current_url(): string {
+	public static function current_url(): string {
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		$port = wp_parse_url( home_url(), PHP_URL_PORT );

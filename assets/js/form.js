@@ -87,16 +87,7 @@
 			}, 450 );
 		}
 
-		controls( field ).forEach( function ( input ) {
-			input.setAttribute( 'aria-invalid', 'true' );
-			if ( error ) {
-				var ids = ( input.getAttribute( 'aria-describedby' ) || '' ).split( ' ' ).filter( Boolean );
-				if ( ids.indexOf( error.id ) === -1 ) {
-					ids.push( error.id );
-					input.setAttribute( 'aria-describedby', ids.join( ' ' ) );
-				}
-			}
-		} );
+		markError( field, error, true );
 	}
 
 	function clearError( field ) {
@@ -108,19 +99,46 @@
 			error.hidden = true;
 		}
 
-		controls( field ).forEach( function ( input ) {
-			input.removeAttribute( 'aria-invalid' );
-			if ( error ) {
-				var ids = ( input.getAttribute( 'aria-describedby' ) || '' ).split( ' ' ).filter( function ( id ) {
-					return id && id !== error.id;
-				} );
-				if ( ids.length ) {
-					input.setAttribute( 'aria-describedby', ids.join( ' ' ) );
-				} else {
-					input.removeAttribute( 'aria-describedby' );
-				}
+		markError( field, error, false );
+	}
+
+	/**
+	 * Sets or removes the invalid state and the link to the error message. A grouped
+	 * field's fieldset is described as a whole, as Renderer::field() outputs it.
+	 */
+	function markError( field, error, on ) {
+		var inputs = controls( field );
+		var fieldset = field.tagName === 'FIELDSET';
+
+		( fieldset ? inputs.concat( field ) : inputs ).forEach( function ( el ) {
+			if ( on ) {
+				el.setAttribute( 'aria-invalid', 'true' );
+			} else {
+				el.removeAttribute( 'aria-invalid' );
 			}
 		} );
+
+		if ( ! error ) {
+			return;
+		}
+
+		( fieldset ? [ field ] : inputs ).forEach( function ( el ) {
+			var ids = ( el.getAttribute( 'aria-describedby' ) || '' ).split( ' ' ).filter( function ( id ) {
+				return id && id !== error.id;
+			} );
+			if ( on ) {
+				ids.push( error.id );
+			}
+			if ( ids.length ) {
+				el.setAttribute( 'aria-describedby', ids.join( ' ' ) );
+			} else {
+				el.removeAttribute( 'aria-describedby' );
+			}
+		} );
+	}
+
+	function requiredMessage() {
+		return i18n.required || 'This field is required.';
 	}
 
 	/* =========================================================
@@ -149,7 +167,7 @@
 				return input.type === 'checkbox' || input.type === 'radio';
 			} );
 			if ( boxes.length && ! boxes.some( function ( input ) { return input.checked; } ) ) {
-				message = i18n.required || 'This field is required.';
+				message = requiredMessage();
 			}
 		}
 
@@ -202,7 +220,7 @@
 		scrollToEl( field );
 	}
 
-	/** Built-in checks for the file and signature fields. */
+	/** Built-in checks the browser cannot make itself. */
 	document.addEventListener( 'crforms:validatefield', function ( event ) {
 		var detail = event.detail;
 		var field = detail.field;
@@ -214,7 +232,58 @@
 		if ( field.dataset.type === 'signature' && field.classList.contains( 'is-required' ) ) {
 			var data = field.querySelector( '.crforms-signature__data' );
 			if ( data && ! data.value ) {
-				detail.message = i18n.required || 'This field is required.';
+				detail.message = requiredMessage();
+			}
+		}
+
+		// Repeater rows left empty are dropped, so a required cell only counts in a row with content,
+		// and a required repeater needs its minimum number of filled rows. Same rules as the server.
+		if ( field.dataset.type === 'repeater' ) {
+			var box = field.querySelector( '.crforms-repeater' );
+			var filled = 0;
+			all( field, '.crforms-repeater__rows > .crforms-repeater__row' ).forEach( function ( row ) {
+				var cells = all( row, 'input, select' );
+				if ( detail.message || ! cells.some( function ( cell ) { return cell.value.trim() !== ''; } ) ) {
+					return;
+				}
+				filled++;
+				if ( cells.some( function ( cell ) { return cell.dataset.required && cell.value.trim() === ''; } ) ) {
+					detail.message = requiredMessage();
+				}
+			} );
+			var min = box ? parseInt( box.dataset.min, 10 ) || 1 : 1;
+			if ( ! detail.message && field.classList.contains( 'is-required' ) && filled < min ) {
+				detail.message = requiredMessage();
+			}
+		}
+
+		// Same rules as Phone::validate(), Url::validate() and Product::validate().
+		if ( field.dataset.type === 'phone' ) {
+			var tel = field.querySelector( 'input[type=tel]' );
+			var number = tel ? tel.value.trim() : '';
+			var digits = number.replace( /\D/g, '' ).length;
+			if ( number && ( ! /^[0-9+().\-\s]+$/.test( number ) || digits < 5 || digits > 20 ) ) {
+				detail.message = i18n.phone || 'Please enter a valid phone number.';
+			}
+		}
+
+		if ( field.dataset.type === 'url' ) {
+			var link = field.querySelector( 'input[type=url]' );
+			if ( link && link.value.trim() ) {
+				var url = null;
+				try {
+					url = new URL( link.value.trim() );
+				} catch ( e ) {}
+				if ( ! url || ! /^https?:$/.test( url.protocol ) || url.hostname.indexOf( '.' ) === -1 ) {
+					detail.message = i18n.url || 'Please enter a valid URL.';
+				}
+			}
+		}
+
+		if ( field.dataset.type === 'product' ) {
+			var amount = field.querySelector( '.crforms-product[data-kind="user"] input[type=number]' );
+			if ( amount && amount.value !== '' && ! ( parseFloat( amount.value ) > 0 ) ) {
+				detail.message = i18n.amount || 'Please enter an amount.';
 			}
 		}
 
@@ -524,20 +593,33 @@
 	 * Signature pads
 	 * ======================================================= */
 
+	// Handwriting fonts most systems have, for a name typed instead of drawn.
+	var SCRIPT_FONT = "'Segoe Script', 'Bradley Hand', 'Snell Roundhand', 'Brush Script MT', cursive";
+
 	function setupSignature( wrap ) {
 		var canvas = wrap.querySelector( 'canvas' );
 		var input = wrap.querySelector( '.crforms-signature__data' );
 		var clear = wrap.querySelector( '.crforms-signature__clear' );
+		var typeBox = wrap.nextElementSibling && wrap.nextElementSibling.classList.contains( 'crforms-signature__type' ) ? wrap.nextElementSibling : null;
+		var typed = typeBox ? typeBox.querySelector( 'input' ) : null;
 		var ctx = canvas.getContext( '2d' );
 		var drawing = false;
 		var last = null;
 		var lastWidth = 2.4;
+		var size = { width: canvas.width, height: canvas.height, key: '' };
 
+		// A canvas that is not shown yet (a later step, a field hidden by logic) has no size:
+		// it is sized once it shows, or at the latest when the visitor starts drawing.
 		function resize() {
 			var ratio = window.devicePixelRatio || 1;
-			var width = canvas.offsetWidth || 600;
-			var height = canvas.offsetHeight || 180;
+			var width = canvas.offsetWidth;
+			var height = canvas.offsetHeight;
+			var key = width + 'x' + height + '@' + ratio;
+			if ( ! width || ! height || key === size.key ) {
+				return;
+			}
 			var saved = input.value;
+			size = { width: width, height: height, key: key };
 			canvas.width = width * ratio;
 			canvas.height = height * ratio;
 			ctx.setTransform( ratio, 0, 0, ratio, 0, 0 );
@@ -548,7 +630,10 @@
 			if ( saved ) {
 				var img = new Image();
 				img.onload = function () {
-					ctx.drawImage( img, 0, 0, width, height );
+					// Skip if a typed name or a clear replaced it meanwhile.
+					if ( input.value === saved ) {
+						ctx.drawImage( img, 0, 0, width, height );
+					}
 				};
 				img.src = saved;
 			}
@@ -559,8 +644,39 @@
 			return { x: event.clientX - rect.left, y: event.clientY - rect.top, t: Date.now() };
 		}
 
+		/** Writes the typed name on the signature line and stores it as a drawing would be. */
+		function drawName() {
+			var name = typed.value.trim();
+			resize();
+			ctx.clearRect( 0, 0, canvas.width, canvas.height );
+
+			if ( ! name ) {
+				input.value = '';
+				wrap.classList.remove( 'has-signature' );
+				return;
+			}
+
+			var fontSize = Math.round( size.height * 0.36 );
+			ctx.font = fontSize + 'px ' + SCRIPT_FONT;
+			var fit = ( size.width - 36 ) / ctx.measureText( name ).width;
+			if ( fit < 1 ) {
+				ctx.font = Math.max( 10, Math.floor( fontSize * fit ) ) + 'px ' + SCRIPT_FONT;
+			}
+			ctx.fillStyle = getComputedStyle( wrap ).color || '#0f172a';
+			ctx.textBaseline = 'alphabetic';
+			ctx.fillText( name, 18, size.height * 0.72 - 6 );
+			input.value = canvas.toDataURL( 'image/png' );
+			wrap.classList.add( 'has-signature' );
+		}
+
 		canvas.addEventListener( 'pointerdown', function ( event ) {
 			event.preventDefault();
+			resize();
+			// Drawing replaces a typed name.
+			if ( typed && typed.value ) {
+				typed.value = '';
+				ctx.clearRect( 0, 0, canvas.width, canvas.height );
+			}
 			drawing = true;
 			last = point( event );
 			canvas.setPointerCapture( event.pointerId );
@@ -607,9 +723,21 @@
 		clear.addEventListener( 'click', function () {
 			ctx.clearRect( 0, 0, canvas.width, canvas.height );
 			input.value = '';
+			if ( typed ) {
+				typed.value = '';
+			}
 			wrap.classList.remove( 'has-signature' );
 			input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
 		} );
+
+		if ( typed ) {
+			typeBox.hidden = false;
+			// The form's own input listener re-checks the field afterwards.
+			typed.addEventListener( 'input', function () {
+				drawName();
+				input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			} );
+		}
 
 		wrap.closest( 'form' ).addEventListener( 'crforms:reset', function () {
 			clear.click();
@@ -617,6 +745,39 @@
 
 		resize();
 		window.addEventListener( 'resize', resize );
+		if ( window.ResizeObserver ) {
+			new ResizeObserver( function () {
+				resize();
+			} ).observe( canvas );
+		}
+	}
+
+	/* =========================================================
+	 * Date limits
+	 * ======================================================= */
+
+	/** Sets a "today" limit from the visitor's date (the page may be cached) and drops crossed limits, as the server does. */
+	function setupDate( input ) {
+		var now = new Date();
+		var local = now.getFullYear() + '-' + ( '0' + ( now.getMonth() + 1 ) ).slice( -2 ) + '-' + ( '0' + now.getDate() ).slice( -2 );
+		// The server checks against the site's date (data-today), which can be a day off the visitor's
+		// across timezones: take the stricter of the two so the browser never accepts a date the server
+		// refuses. A site date further off than a day comes from a cached page and is ignored.
+		var site = input.dataset.today || local;
+		if ( Math.abs( Date.parse( site ) - Date.parse( local ) ) > 86400000 || isNaN( Date.parse( site ) ) ) {
+			site = local;
+		}
+
+		if ( input.dataset.min === 'today' ) {
+			input.min = site > local ? site : local;
+		}
+		if ( input.dataset.max === 'today' ) {
+			input.max = site < local ? site : local;
+		}
+		if ( input.min && input.max && input.min > input.max ) {
+			input.removeAttribute( 'min' );
+			input.removeAttribute( 'max' );
+		}
 	}
 
 	/* =========================================================
@@ -813,14 +974,28 @@
 
 		var qtyInput = box.querySelector( '.crforms-product__quantity' );
 		var qty = qtyInput ? Math.max( 0, parseInt( qtyInput.value, 10 ) || 0 ) : 1;
-		var decimals = ( config.currency || {} ).decimals || 2;
+		var decimals = currencyDecimals();
 
 		return roundTo( price * qty, decimals );
 	}
 
+	// 0 is a valid value (JPY, KRW), so no `|| 2` fallback.
+	function currencyDecimals() {
+		var decimals = ( config.currency || {} ).decimals;
+		return typeof decimals === 'number' ? decimals : 2;
+	}
+
+	// Same rule as PHP's is_numeric(), so live totals match the ones the server stores.
+	function strictNumber( value ) {
+		value = String( value ).trim().replace( ',', '.' );
+		return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test( value ) ? parseFloat( value ) : NaN;
+	}
+
+	// Mirrors Calculations::number(): a single value, or a list of checked choices / selected
+	// options added up. Fields made of several text inputs (address, name, repeater) count as 0.
 	function inputNumber( wrap ) {
 		var sum = 0;
-		var found = false;
+		var texts = 0;
 		all( wrap, 'input, select' ).forEach( function ( input ) {
 			if ( input.disabled || input.type === 'hidden' || input.type === 'file' ) {
 				return;
@@ -830,37 +1005,38 @@
 			}
 			if ( input.tagName === 'SELECT' ) {
 				Array.prototype.forEach.call( input.selectedOptions || [], function ( option ) {
-					var n = parseFloat( option.value );
+					var n = strictNumber( option.value );
 					if ( ! isNaN( n ) ) {
 						sum += n;
-						found = true;
 					}
 				} );
 				return;
 			}
-			var n = parseFloat( String( input.value ).replace( ',', '.' ) );
+			if ( input.type !== 'checkbox' && input.type !== 'radio' ) {
+				texts++;
+			}
+			var n = strictNumber( input.value );
 			if ( ! isNaN( n ) ) {
 				sum += n;
-				found = true;
 			}
 		} );
-		return found ? sum : 0;
+		return texts > 1 ? 0 : sum;
 	}
 
 	function recalculate( form ) {
-		var wraps = {};
-		all( form, '.crforms-field[data-field-id]' ).forEach( function ( wrap ) {
-			wraps[ wrap.dataset.fieldId ] = wrap;
-		} );
-
 		var calcs = all( form, '.crforms-field--calculation, .crforms-field--total' );
 		if ( ! calcs.length ) {
 			return;
 		}
 
+		var wraps = {};
+		all( form, '.crforms-field[data-field-id]' ).forEach( function ( wrap ) {
+			wraps[ wrap.dataset.fieldId ] = wrap;
+		} );
+
 		var cache = {};
 		var visiting = {};
-		var decimals = ( config.currency || {} ).decimals || 2;
+		var decimals = currencyDecimals();
 
 		function hidden( wrap ) {
 			return wrap.classList.contains( 'crforms-is-hidden' ) || wrap.dataset.crWantHidden === '1';
@@ -871,7 +1047,13 @@
 				return cache[ id ];
 			}
 			var wrap = wraps[ id ];
-			if ( ! wrap || hidden( wrap ) || visiting[ id ] ) {
+			if ( ! wrap ) {
+				// Hidden fields have no wrapper; the server counts their value, so count it here too.
+				var bare = form.querySelector( 'input[type=hidden][name="crforms[' + parseInt( id, 10 ) + ']"]' );
+				var n = bare ? strictNumber( bare.value ) : NaN;
+				return isNaN( n ) ? 0 : n;
+			}
+			if ( hidden( wrap ) || visiting[ id ] ) {
 				return 0;
 			}
 			visiting[ id ] = true;
@@ -1245,6 +1427,11 @@
 			return;
 		}
 
+		var token = data && data.token && form.querySelector( 'input[name="crforms_ts"]' );
+		if ( token ) {
+			token.value = data.token;
+		}
+
 		var errors = ( data && data.errors ) || {};
 		var first = null;
 
@@ -1302,14 +1489,7 @@
 				data.set( 'g-recaptcha-response', token );
 			}
 
-			return fetch( config.ajaxUrl, {
-				method: 'POST',
-				body: data,
-				credentials: 'same-origin',
-				headers: { Accept: 'application/json' },
-			} ).then( function ( response ) {
-				return response.json();
-			} );
+			return request( data );
 		} ).then( function ( data ) {
 			setBusy( form, false );
 			handleResponse( form, data );
@@ -1324,12 +1504,8 @@
 	 * Save and continue later
 	 * ======================================================= */
 
-	function post( fields ) {
-		var data = new FormData();
-		Object.keys( fields ).forEach( function ( key ) {
-			data.append( key, fields[ key ] );
-		} );
-
+	/** Posts form data to admin-ajax.php and reads the JSON reply. */
+	function request( data ) {
 		return fetch( config.ajaxUrl, {
 			method: 'POST',
 			body: data,
@@ -1338,6 +1514,15 @@
 		} ).then( function ( response ) {
 			return response.json();
 		} );
+	}
+
+	function post( fields ) {
+		var data = new FormData();
+		Object.keys( fields ).forEach( function ( key ) {
+			data.append( key, fields[ key ] );
+		} );
+
+		return request( data );
 	}
 
 	/** The form's answers as name/value pairs. Files and signatures are left out. */
@@ -1414,6 +1599,14 @@
 	function restoreDraft( form, pairs ) {
 		var map = prepareRepeaters( form, pairs );
 		var touched = [];
+
+		// The draft lists every box that was ticked, so start from none: a pre-selected
+		// choice the visitor had cleared must stay cleared.
+		all( form, 'input[type=checkbox], select[multiple] option' ).forEach( function ( el ) {
+			if ( ! el.closest( '.crforms-repeater__template' ) ) {
+				el[ el.tagName === 'OPTION' ? 'selected' : 'checked' ] = false;
+			}
+		} );
 
 		pairs.forEach( function ( pair ) {
 			var name = pair[ 0 ];
@@ -1635,6 +1828,7 @@
 
 		all( form, '.crforms-file-wrap' ).forEach( setupDropzone );
 		all( form, '.crforms-signature' ).forEach( setupSignature );
+		all( form, 'input[type=date][data-min], input[type=date][data-max]' ).forEach( setupDate );
 		all( form, '.crforms-range' ).forEach( setupRange );
 		all( form, '.crforms-repeater' ).forEach( setupRepeater );
 

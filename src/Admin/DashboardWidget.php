@@ -158,29 +158,13 @@ final class DashboardWidget {
 	 * @param Entry $entry Entry.
 	 */
 	private function title( Entry $entry ): string {
-		$fallback = '';
+		$tags   = $this->plugin->smart_tags();
+		$sender = $entry->sender( fn( array $item ): string => $tags->format( $item, null, false ) );
 
-		foreach ( $entry->data as $item ) {
-			if ( ! is_array( $item ) ) {
-				continue;
-			}
-
-			$type = (string) ( $item['type'] ?? '' );
-			if ( 'name' !== $type && 'email' !== $type ) {
-				continue;
-			}
-
-			$text = trim( $this->plugin->smart_tags()->format( $item, null, false ) );
-			if ( '' === $text ) {
-				continue;
-			}
-			if ( 'name' === $type ) {
-				return wp_trim_words( $text, 6 );
-			}
-			$fallback = '' === $fallback ? $text : $fallback;
+		if ( '' !== $sender['name'] ) {
+			return wp_trim_words( $sender['name'], 6 );
 		}
 
-		/* translators: %d: entry ID */
-		return '' !== $fallback ? $fallback : sprintf( __( 'Entry #%d', 'craftroq-forms' ), $entry->id );
+		return '' !== $sender['email'] ? $sender['email'] : $entry->fallback_title();
 	}
 }

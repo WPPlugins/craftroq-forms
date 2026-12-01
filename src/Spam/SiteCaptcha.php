@@ -304,7 +304,7 @@ final class SiteCaptcha {
 
 		if ( ! isset( $this->verdicts[ $key ] ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- The CAPTCHA token is the check; each form keeps its own nonce.
-			$verdict = $this->plugin->captcha()->verify( wp_unslash( $_POST ), $this->ip(), $action );
+			$verdict = $this->plugin->captcha()->verify( wp_unslash( $_POST ), crforms_visitor_ip(), $action );
 
 			if ( $fail_open && is_wp_error( $verdict ) && 'captcha_unreachable' === $verdict->get_error_code() ) {
 				$verdict = true;
@@ -402,17 +402,5 @@ final class SiteCaptcha {
 			add_action( 'wp_enqueue_scripts', $enqueue );
 			add_action( 'login_enqueue_scripts', $enqueue );
 		}
-	}
-
-	/**
-	 * The visitor's IP address.
-	 */
-	private function ip(): string {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-
-		/** This filter is documented in src/Submission/Handler.php */
-		$ip = (string) apply_filters( 'crforms_visitor_ip', $ip );
-
-		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
 	}
 }

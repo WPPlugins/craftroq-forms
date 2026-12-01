@@ -120,7 +120,7 @@ final class Signature extends FieldType {
 	 * {@inheritDoc}
 	 */
 	public function to_text( array $field, mixed $value ): string {
-		return is_array( $value ) ? (string) ( $value['url'] ?? '' ) : '';
+		return is_array( $value ) ? Uploads::url( $value ) : '';
 	}
 
 	/**
@@ -131,15 +131,19 @@ final class Signature extends FieldType {
 			return '';
 		}
 
-		return sprintf( '<img src="%1$s" alt="%2$s" style="max-width:320px;height:auto;border:1px solid #e5e7eb;border-radius:4px;background:#fff">', esc_url( (string) $value['url'] ), esc_attr__( 'Signature', 'craftroq-forms' ) );
+		return sprintf( '<img src="%1$s" alt="%2$s" style="max-width:320px;height:auto;border:1px solid #e5e7eb;border-radius:4px;background:#fff">', esc_url( Uploads::url( $value ) ), esc_attr__( 'Signature', 'craftroq-forms' ) );
 	}
 
 	/**
 	 * {@inheritDoc}
 	 */
 	public function render_input( array $field, mixed $value, array $ctx ): string {
+		$help      = $ctx['id'] . '-help';
+		$described = trim( $help . ' ' . ( $ctx['aria']['aria-describedby'] ?? '' ) );
+
+		// Typing a name is the keyboard alternative to drawing. It needs JavaScript, like the pad, so it starts hidden and form.js reveals it.
 		return sprintf(
-			'<div class="crforms-signature"><canvas class="crforms-signature__pad" width="600" height="180" role="img" aria-label="%1$s"></canvas><span class="crforms-signature__hint" aria-hidden="true">%4$s</span><input%2$s><button type="button" class="crforms-signature__clear">%3$s</button></div>',
+			'<div class="crforms-signature"><canvas class="crforms-signature__pad" width="600" height="180" tabindex="0" role="img" aria-label="%1$s" aria-describedby="%5$s"></canvas><span class="crforms-signature__hint" aria-hidden="true">%4$s</span><input%2$s><button type="button" class="crforms-signature__clear">%3$s</button><p class="crforms-sr-only" id="%6$s">%7$s</p></div><div class="crforms-signature__type" hidden><label class="crforms-sublabel" for="%8$s">%9$s</label><input%10$s></div>',
 			esc_attr__( 'Signature pad', 'craftroq-forms' ),
 			self::attributes(
 				array(
@@ -152,7 +156,22 @@ final class Signature extends FieldType {
 				)
 			),
 			esc_html__( 'Clear', 'craftroq-forms' ),
-			esc_html__( 'Sign here with your mouse or finger', 'craftroq-forms' )
+			esc_html__( 'Sign here with your mouse or finger', 'craftroq-forms' ),
+			esc_attr( $described ),
+			esc_attr( $help ),
+			esc_html__( 'Draw your signature with a mouse, finger or stylus, or type your name in the box below the pad instead.', 'craftroq-forms' ),
+			esc_attr( $ctx['id'] . '-typed' ),
+			esc_html__( 'Or type your name instead', 'craftroq-forms' ),
+			// No name: only the image in the hidden input is sent.
+			self::attributes(
+				array(
+					'type'             => 'text',
+					'id'               => $ctx['id'] . '-typed',
+					'class'            => 'crforms-input crforms-signature__typed',
+					'autocomplete'     => 'name',
+					'aria-describedby' => $ctx['aria']['aria-describedby'] ?? null,
+				)
+			)
 		);
 	}
 }

@@ -91,6 +91,15 @@ abstract class FieldType {
 	}
 
 	/**
+	 * Whether the visitor must answer the field.
+	 *
+	 * @param array<string, mixed> $field Field definition.
+	 */
+	public function is_required( array $field ): bool {
+		return ! empty( $field['required'] );
+	}
+
+	/**
 	 * Which shared controls the type uses.
 	 *
 	 * @return string[]
@@ -347,6 +356,75 @@ abstract class FieldType {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * A configured minimum and maximum as numbers, or null when not set. Both are
+	 * dropped when the minimum is above the maximum, since no value could pass.
+	 *
+	 * @param mixed $min Configured minimum.
+	 * @param mixed $max Configured maximum.
+	 * @return array{0: float|null, 1: float|null}
+	 */
+	protected static function numeric_limits( mixed $min, mixed $max ): array {
+		$min = is_numeric( $min ) ? (float) $min : null;
+		$max = is_numeric( $max ) ? (float) $max : null;
+
+		return null !== $min && null !== $max && $min > $max ? array( null, null ) : array( $min, $max );
+	}
+
+	/**
+	 * Whether a number is a whole number of steps away from the base.
+	 *
+	 * @param float $value Number.
+	 * @param float $step  Step size; 0 or less allows any number.
+	 * @param float $base  Number the steps count from.
+	 */
+	protected static function is_on_step( float $value, float $step, float $base ): bool {
+		if ( $step <= 0 ) {
+			return true;
+		}
+
+		$steps = ( $value - $base ) / $step;
+
+		return abs( $steps - round( $steps ) ) <= 1e-9;
+	}
+
+	/**
+	 * A Y-m-d string, or null when the value is not a real date.
+	 *
+	 * @param string $value Value.
+	 */
+	protected static function parse_date( string $value ): ?string {
+		$date = \DateTimeImmutable::createFromFormat( '!Y-m-d', $value );
+
+		return $date && $date->format( 'Y-m-d' ) === $value ? $value : null;
+	}
+
+	/**
+	 * One part of a grouped field: an input with its sub-label below.
+	 *
+	 * @param string               $key        Part key, used in the class.
+	 * @param array<string, mixed> $attributes Input attributes, including 'id'.
+	 * @param string               $label      Sub-label.
+	 */
+	protected static function subfield( string $key, array $attributes, string $label ): string {
+		return sprintf(
+			'<div class="crforms-subfield crforms-subfield--%1$s"><input%2$s><label class="crforms-sublabel" for="%3$s">%4$s</label></div>',
+			esc_attr( $key ),
+			self::attributes( $attributes ),
+			esc_attr( (string) $attributes['id'] ),
+			esc_html( $label )
+		);
+	}
+
+	/**
+	 * The empty first option of a dropdown.
+	 *
+	 * @param string $text Text to show; empty for "— Select —".
+	 */
+	protected static function select_placeholder( string $text = '' ): string {
+		return '<option value="">' . esc_html( '' !== $text ? $text : __( '— Select —', 'craftroq-forms' ) ) . '</option>';
 	}
 
 	/**

@@ -4,7 +4,7 @@ Tags: form builder, contact form, order form, calculator, multi step form
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -254,6 +254,36 @@ If you enter another SMTP server, that provider's own terms and privacy policy a
 
 == Changelog ==
 
+= 1.3.0 =
+* New: Protect uploaded files. When on, file links in emails and entries open only for logged-in form managers, and direct links are blocked on Apache servers (nginx needs a server rule).
+* New: Signatures can be typed instead of drawn, so keyboard and screen reader users can sign.
+* New: The builder warns before you delete a field that a notification or formula uses, and when two people save the same form.
+* New: Warnings in the builder for a minimum above the maximum and for empty choice lists.
+* New: Keyboard support in the builder: select fields with Enter or Space, and move choices and notifications with buttons.
+* Security: Each IP address can send at most 60 accepted submissions an hour, and a form's anti-spam token expires after 7 days. Change these with the crforms_submissions_per_hour and crforms_time_token_max_age filters.
+* Security: Forms saved for later are limited in size.
+* Security: Files from forms that don't store entries are deleted after 30 days.
+* Security: The SMTP test no longer shows the password for every login method.
+* Improvement: Entry search looks only at the answers, and finds accented text in any case.
+* Improvement: Notification emails are sent after the visitor sees the confirmation, on servers that support it.
+* Improvement: Without JavaScript, refreshing after sending a form no longer sends it again.
+* Improvement: CSV export keeps answers to fields that were later deleted.
+* Improvement: Restoring a form from the trash keeps it active if it was active, and deleting a form says how many entries go with it.
+* Improvement: Multisite: network activation, new sites, deleted sites and uninstalling cover every site.
+* Fix: Typing in the field options right after saving was lost.
+* Fix: Order totals counted the quantity of an optional product that was not chosen.
+* Fix: Live totals in the browser could differ from the saved ones (text with numbers, dates, hidden fields, currencies without decimals).
+* Fix: An optional repeater could not be left empty.
+* Fix: A double-click on Delete in the builder removed a second field.
+* Fix: The login CAPTCHA froze the page when an ad blocker stopped Google's script.
+* Fix: After sending a notification, CraftRoq could switch other mail plugins back to PHP mail for the rest of the request.
+* Fix: Uploaded files gave a server error on Apache hosts that don't allow "Options" in .htaccess.
+* Fix: The privacy export and erase missed a registered user's entries without their email address.
+* Fix: Save and continue brought back a pre-selected choice the visitor had cleared.
+* Fix: "Today" date limits went out of date on cached pages.
+* Fix: Editors saw "You have no forms yet" in the block.
+* Fix: Accessibility of star ratings, grouped fields, settings switches and builder dialogs.
+
 = 1.2.0 =
 * New: The CAPTCHA can protect the WordPress login, registration, lost password and comment forms, and WooCommerce's login, registration, lost password and checkout forms. Each is switched on under Spam protection.
 * New: An option to turn off XML-RPC, so bots cannot use it to get around the login CAPTCHA.
@@ -277,6 +307,9 @@ If you enter another SMTP server, that provider's own terms and privacy policy a
 * First release.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Limits submissions per IP, fixes lost edits in the builder and wrong order totals, and adds protected file downloads. Updates the database; existing entries are re-indexed for search in the background. Security update.
 
 = 1.2.0 =
 Adds the CAPTCHA to login, registration, comment and WooCommerce forms, and fixes an error when deleting the plugin with "Delete all data" on. Security update.

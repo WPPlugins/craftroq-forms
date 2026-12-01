@@ -6,7 +6,7 @@
 	"category": "widgets",
 	"icon": "feedback",
 	"description": "Embed a form built with CraftRoq Forms.",
-	"keywords": [ "form", "contact", "survey", "cf forms" ],
+	"keywords": [ "form", "contact", "survey", "craftroq" ],
 	"textdomain": "craftroq-forms",
 	"attributes": {
 		"formId": {

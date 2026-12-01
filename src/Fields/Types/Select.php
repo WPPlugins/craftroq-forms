@@ -87,8 +87,7 @@ class Select extends ChoiceField {
 		$html = '<select' . self::attributes( $attributes ) . '>';
 
 		if ( ! $multiple ) {
-			$placeholder = (string) ( $field['placeholder'] ?? '' );
-			$html       .= sprintf( '<option value="">%s</option>', esc_html( '' !== $placeholder ? $placeholder : __( '— Select —', 'craftroq-forms' ) ) );
+			$html .= self::select_placeholder( (string) ( $field['placeholder'] ?? '' ) );
 		}
 
 		foreach ( $this->choices( $field ) as $choice ) {

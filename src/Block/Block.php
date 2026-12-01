@@ -49,6 +49,7 @@ final class Block {
 				array(
 					'newFormUrl' => admin_url( 'admin.php?page=craftroq-forms-new' ),
 					'editUrl'    => admin_url( 'admin.php?page=craftroq-forms&action=edit&form_id=' ),
+					'canManage'  => current_user_can( crforms_capability() ),
 				)
 			) . ';',
 			'before'

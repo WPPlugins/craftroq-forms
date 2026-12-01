@@ -7,7 +7,9 @@
 
 namespace CraftRoq\CRForms\Submission;
 
+use CraftRoq\CRForms\Drafts\SaveResume;
 use CraftRoq\CRForms\Forms\Form;
+use CraftRoq\CRForms\Notifications\SmartTags;
 use CraftRoq\CRForms\Plugin;
 use CraftRoq\CRForms\Uploads\Uploads;
 
@@ -45,6 +47,16 @@ final class Handler {
 	public const MIN_SECONDS = 2;
 
 	/**
+	 * Query argument that carries the key of a stored no-JavaScript result.
+	 */
+	public const RESULT_ARG = 'crforms_result';
+
+	/**
+	 * Minutes a no-JavaScript result can be shown again after the redirect.
+	 */
+	private const RESULT_MINUTES = 10;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Plugin $plugin Plugin.
@@ -69,8 +81,15 @@ final class Handler {
 		$this->verify_user( $form_id );
 		$result = $this->handle( $form_id, $this->post_data(), $this->files() );
 
+		$response = $result->to_array();
+		if ( ! $result->success ) {
+			// A fresh time token when the page's one has expired (a long-cached page), so the
+			// next try can go through, as the re-rendered form does without JavaScript.
+			$response['token'] = self::retry_token( $form_id );
+		}
+
 		// Always 200: a rejected submission is an expected outcome, not an HTTP error.
-		wp_send_json( $result->to_array() );
+		wp_send_json( $response );
 	}
 
 	/**
@@ -90,6 +109,27 @@ final class Handler {
 		if ( $result->success && '' !== $result->redirect ) {
 			wp_redirect( $result->redirect ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The site owner sets this URL in the form settings.
 			exit;
+		}
+
+		// Redirect after success so refreshing the confirmation does not send the form again.
+		if ( $result->success && ! headers_sent() ) {
+			$key = wp_generate_password( 20, false );
+			$set = set_transient(
+				'crforms_result_' . $key,
+				array(
+					'form_id'  => $form_id,
+					'message'  => $result->message,
+					'entry_id' => $result->entry_id,
+					'hide'     => $result->hide,
+				),
+				self::RESULT_MINUTES * MINUTE_IN_SECONDS
+			);
+
+			if ( $set ) {
+				$url = remove_query_arg( array( self::RESULT_ARG, SaveResume::QUERY_ARG ), SmartTags::current_url() );
+				wp_safe_redirect( add_query_arg( self::RESULT_ARG, $key, $url ), 303 );
+				exit;
+			}
 		}
 
 		$this->results[ $form_id ] = $result;
@@ -134,12 +174,46 @@ final class Handler {
 	}
 
 	/**
-	 * The no-JavaScript result for a form in this request, if any.
+	 * The no-JavaScript result for a form in this request, if any, including
+	 * one stored before the redirect that follows a successful submission.
 	 *
 	 * @param int $form_id Form ID.
 	 */
 	public function result( int $form_id ): ?Result {
+		if ( ! isset( $this->results[ $form_id ] ) ) {
+			$stored = $this->stored_result( $form_id );
+			if ( null !== $stored ) {
+				$this->results[ $form_id ] = $stored;
+			}
+		}
+
 		return $this->results[ $form_id ] ?? null;
+	}
+
+	/**
+	 * The success result stored for the key in the URL, if it belongs to this form.
+	 *
+	 * @param int $form_id Form ID.
+	 */
+	public function stored_result( int $form_id ): ?Result {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The random key is the secret; it only reads a confirmation.
+		$key = isset( $_GET[ self::RESULT_ARG ] ) && is_string( $_GET[ self::RESULT_ARG ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::RESULT_ARG ] ) ) : '';
+
+		if ( ! preg_match( '/^[A-Za-z0-9]{20}$/', $key ) ) {
+			return null;
+		}
+
+		$stored = get_transient( 'crforms_result_' . $key );
+
+		if ( ! is_array( $stored ) || (int) ( $stored['form_id'] ?? 0 ) !== $form_id ) {
+			return null;
+		}
+
+		// Shown once: the confirmation can repeat the visitor's answers, and the link stays in
+		// browser history. result() keeps it for the rest of this request.
+		delete_transient( 'crforms_result_' . $key );
+
+		return new Result( true, (string) ( $stored['message'] ?? '' ), array(), '', (int) ( $stored['entry_id'] ?? 0 ), array(), (bool) ( $stored['hide'] ?? true ) );
 	}
 
 	/**
@@ -152,20 +226,18 @@ final class Handler {
 	public function handle( int $form_id, array $post, array $files = array() ): Result {
 		$form = $this->plugin->forms()->find( $form_id );
 
-		// Managers may submit inactive forms so they can test them in the preview.
-		if ( ! $form || 'trash' === $form->status || ( ! $form->is_published() && ! current_user_can( crforms_capability() ) ) ) {
+		if ( ! $form || ! $form->is_viewable() ) {
 			return Result::failure( __( 'This form is not available.', 'craftroq-forms' ) );
 		}
 
-		/** This filter is documented in src/Frontend/Renderer.php */
-		$unavailable = apply_filters( 'crforms_form_availability', null, $form );
-		if ( is_string( $unavailable ) && '' !== $unavailable ) {
+		$unavailable = $form->unavailable_message();
+		if ( '' !== $unavailable ) {
 			return Result::failure( wp_strip_all_tags( $unavailable ) );
 		}
 
 		$input = isset( $post['crforms'] ) && is_array( $post['crforms'] ) ? $post['crforms'] : array();
 		$input = array_combine( array_map( 'intval', array_keys( $input ) ), array_values( $input ) );
-		$ip    = $this->ip();
+		$ip    = crforms_visitor_ip();
 
 		$spam = $this->check_spam( $form, $post, $ip );
 		if ( is_wp_error( $spam ) ) {
@@ -187,7 +259,8 @@ final class Handler {
 			$value = $type->sanitize( $raw );
 
 			if ( $type->is_empty( $value ) ) {
-				if ( ! empty( $field['required'] ) ) {
+				// is_required(): a choice field with no choices can't be answered, so it isn't required.
+				if ( $type->is_required( $field ) ) {
 					$errors[ $id ] = $this->required_message( $field );
 				}
 				$values[ $id ] = $value;
@@ -278,6 +351,17 @@ final class Handler {
 			$entry_id = $this->plugin->entries()->create( $form->id, $data, $context );
 		}
 
+		// No entry owns these files, so nothing would ever delete them. Keep them a while for the email links.
+		if ( 0 === $entry_id ) {
+			$orphans = array();
+			foreach ( $data as $item ) {
+				foreach ( Uploads::files_in( is_array( $item ) ? ( $item['value'] ?? null ) : null ) as $file ) {
+					$orphans[] = (string) $file['file'];
+				}
+			}
+			$this->plugin->uploads()->track_orphans( $orphans );
+		}
+
 		/**
 		 * Fires after a valid submission is saved. Notifications and integrations run here.
 		 *
@@ -286,6 +370,8 @@ final class Handler {
 		 * @param array<int, array<string, mixed>> $data     Values keyed by field ID: label, type, value.
 		 * @param array<string, mixed>             $context  user_id, ip, user_agent, source_url.
 		 */
+		crforms_rate_limit( 'submit', self::submissions_per_hour( $form ), HOUR_IN_SECONDS );
+
 		do_action( 'crforms_submission_complete', $entry_id, $form, $data, $context );
 
 		return $this->confirmation( $form, $data, $context + array( 'entry_id' => $entry_id ), $entry_id );
@@ -349,10 +435,16 @@ final class Handler {
 		}
 
 		if ( $form->setting( 'time_check' ) ) {
-			$started = self::read_time_token( (string) ( $post['crforms_ts'] ?? '' ), $form->id );
+			$started = self::read_time_token( is_string( $post['crforms_ts'] ?? null ) ? $post['crforms_ts'] : '', $form->id );
 			if ( null === $started || time() - $started < self::MIN_SECONDS ) {
 				return $blocked;
 			}
+		}
+
+		// Only checked here; accepted submissions are counted in handle(), so a visitor fixing
+		// validation errors does not use up the limit.
+		if ( ! crforms_rate_limit( 'submit', self::submissions_per_hour( $form ), HOUR_IN_SECONDS, true, false ) ) {
+			return $blocked;
 		}
 
 		if ( $this->plugin->captcha()->enabled_for( $form ) ) {
@@ -398,7 +490,36 @@ final class Handler {
 	}
 
 	/**
-	 * The time from a token, or null when it is forged.
+	 * How many accepted submissions one IP address may send per hour, across all forms.
+	 * Behind a proxy that hides visitors' addresses, use the crforms_visitor_ip filter,
+	 * or every visitor shares the proxy's limit.
+	 *
+	 * @param Form $form Form being submitted.
+	 */
+	private static function submissions_per_hour( Form $form ): int {
+		/**
+		 * Filters how many accepted submissions one IP address may send per hour, across all forms.
+		 *
+		 * @param int  $limit Default 60. 0 turns the limit off.
+		 * @param Form $form  Form being submitted.
+		 */
+		return (int) apply_filters( 'crforms_submissions_per_hour', 60, $form );
+	}
+
+	/**
+	 * Seconds a time token stays valid. Long enough for pages served from a cache.
+	 */
+	private static function token_max_age(): int {
+		/**
+		 * Filters how long a form's time token is accepted.
+		 *
+		 * @param int $seconds Default 7 days. 0 accepts tokens of any age.
+		 */
+		return max( 0, (int) apply_filters( 'crforms_time_token_max_age', 7 * DAY_IN_SECONDS ) );
+	}
+
+	/**
+	 * The time from a token, or null when it is forged or expired.
 	 *
 	 * @param string $token   Token.
 	 * @param int    $form_id Form ID.
@@ -412,7 +533,13 @@ final class Handler {
 
 		$expected = substr( wp_hash( $parts[0] . '|' . $form_id, 'nonce' ), 0, 16 );
 
-		return hash_equals( $expected, $parts[1] ) ? (int) $parts[0] : null;
+		if ( ! hash_equals( $expected, $parts[1] ) ) {
+			return null;
+		}
+
+		$max = self::token_max_age();
+
+		return ( 0 === $max || time() - (int) $parts[0] <= $max ) ? (int) $parts[0] : null;
 	}
 
 	/**
@@ -519,21 +646,5 @@ final class Handler {
 		}
 
 		return $file;
-	}
-
-	/**
-	 * The visitor's IP address.
-	 */
-	private function ip(): string {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-
-		/**
-		 * Filters the visitor IP. Sites behind a trusted proxy can read a forwarded header here.
-		 *
-		 * @param string $ip IP address from REMOTE_ADDR.
-		 */
-		$ip = (string) apply_filters( 'crforms_visitor_ip', $ip );
-
-		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
 	}
 }

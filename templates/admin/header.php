@@ -5,13 +5,14 @@
  * @package CraftRoq\CRForms
  *
  * @var string $current Current page key: forms, new, entries, settings, tools or upgrade.
+ * @var int    $unread  Unread entries.
  */
 
 use CraftRoq\CRForms\Admin\Icons;
 
 defined( 'ABSPATH' ) || exit;
 
-$crforms_unread = crforms() ? crforms()->entries()->unread_count() : 0;
+$crforms_unread = (int) ( $unread ?? 0 );
 $crforms_links  = array(
 	'forms'    => array( __( 'Forms', 'craftroq-forms' ), 'admin.php?page=craftroq-forms', 'forms' ),
 	'entries'  => array( __( 'Entries', 'craftroq-forms' ), 'admin.php?page=craftroq-forms-entries', 'inbox' ),

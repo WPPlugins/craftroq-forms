@@ -36,7 +36,7 @@ final class FormsController {
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'index' ),
-					'permission_callback' => array( $this, 'can_manage' ),
+					'permission_callback' => array( $this, 'can_list' ),
 				),
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
@@ -72,7 +72,15 @@ final class FormsController {
 	}
 
 	/**
-	 * Lists forms (ID and title) for pickers such as the block.
+	 * Permission check for the list: anyone who can edit posts may pick a form
+	 * in the block. The list holds only ID, title and status.
+	 */
+	public function can_list(): bool {
+		return current_user_can( 'edit_posts' ) || $this->can_manage();
+	}
+
+	/**
+	 * Lists forms (ID, title and status only) for pickers such as the block.
 	 */
 	public function index(): \WP_REST_Response {
 		$forms = $this->plugin->forms()->query( array( 'status' => array( 'publish', 'draft' ) ) );
@@ -138,15 +146,36 @@ final class FormsController {
 			return $this->not_found();
 		}
 
+		// Another tab or admin saved since this builder loaded the form: refuse
+		// unless the builder chose to overwrite.
+		$loaded = $request['updated_at'];
+		if ( is_string( $loaded ) && '' !== $loaded && empty( $request['force'] ) && $loaded !== $form->updated_at ) {
+			return new \WP_Error(
+				'crforms_conflict',
+				__( 'This form was changed somewhere else since you opened it.', 'craftroq-forms' ),
+				array(
+					'status'     => 409,
+					'updated_at' => $form->updated_at,
+				)
+			);
+		}
+
 		$status = in_array( $request['status'], array( 'publish', 'draft' ), true ) ? (string) $request['status'] : ( 'trash' === $form->status ? 'draft' : $form->status );
 
-		$this->save(
+		// Settings sent are merged over the stored ones, so a partial update (PATCH) keeps the rest.
+		$settings = is_array( $request['settings'] ) ? array_merge( $form->settings, $request['settings'] ) : $form->settings;
+
+		$saved = $this->save(
 			$form->id,
 			$request['title'] ?? $form->title,
 			$request['fields'] ?? $form->fields,
-			$request['settings'] ?? $form->settings,
+			$settings,
 			$status
 		);
+
+		if ( ! $saved ) {
+			return new \WP_Error( 'crforms_save_failed', __( 'The form could not be saved.', 'craftroq-forms' ), array( 'status' => 500 ) );
+		}
 
 		return rest_ensure_response( $this->plugin->forms()->find( $form->id )?->to_array() );
 	}
@@ -159,7 +188,7 @@ final class FormsController {
 	 * @param mixed  $fields   Raw fields.
 	 * @param mixed  $settings Raw settings.
 	 * @param string $status   Status.
-	 * @return int Form ID.
+	 * @return int Form ID, or 0 when it could not be stored.
 	 */
 	public function save( int $id, mixed $title, mixed $fields, mixed $settings, string $status ): int {
 		$sanitizer = $this->plugin->sanitizer();
@@ -189,7 +218,7 @@ final class FormsController {
 			}
 		}
 
-		$this->plugin->forms()->update(
+		$updated = $this->plugin->forms()->update(
 			$id,
 			array(
 				'title'    => $title,
@@ -199,7 +228,7 @@ final class FormsController {
 			)
 		);
 
-		return $id;
+		return $updated ? $id : 0;
 	}
 
 	/**

@@ -31,9 +31,17 @@ final class Smtp {
 	private static ?string $debug = null;
 
 	/**
-	 * Whether this request switched PHPMailer to SMTP.
+	 * PHPMailer settings from before SMTP was applied, restored once the email
+	 * is sent, so other mail plugins keep their own set-up. Null when nothing is pending.
+	 *
+	 * @var array{mailer: object, props: array<string, mixed>}|null
 	 */
-	private static bool $applied = false;
+	private static ?array $snapshot = null;
+
+	/**
+	 * PHPMailer properties configure() changes.
+	 */
+	private const PROPS = array( 'Mailer', 'Host', 'Port', 'SMTPSecure', 'SMTPAutoTLS', 'SMTPAuth', 'Username', 'Password', 'Timeout', 'SMTPDebug', 'Debugoutput' );
 
 	/**
 	 * Error from the last failed wp_mail() call.
@@ -68,10 +76,26 @@ final class Smtp {
 	}
 
 	/**
-	 * Marks the end of a CraftRoq Forms email.
+	 * Marks the end of a CraftRoq Forms email and puts PHPMailer back as it was.
 	 */
 	public static function end(): void {
 		self::$sending = false;
+		self::restore();
+	}
+
+	/**
+	 * Puts back the PHPMailer settings saved before SMTP was applied.
+	 */
+	private static function restore(): void {
+		if ( null === self::$snapshot ) {
+			return;
+		}
+
+		foreach ( self::$snapshot['props'] as $prop => $value ) {
+			self::$snapshot['mailer']->$prop = $value;
+		}
+
+		self::$snapshot = null;
 	}
 
 	/**
@@ -108,15 +132,20 @@ final class Smtp {
 	 */
 	public function configure( $mailer ): void {
 		if ( ! $this->active() ) {
-			// WordPress reuses one PHPMailer per request: undo SMTP for mail that should not use it.
-			if ( self::$applied ) {
-				$mailer->isMail();
-				self::$applied = false;
-			}
 			return;
 		}
 
-		self::$applied = true;
+		// WordPress reuses one PHPMailer per request: keep what was there before, for end().
+		if ( null === self::$snapshot || self::$snapshot['mailer'] !== $mailer ) {
+			$props = array();
+			foreach ( self::PROPS as $prop ) {
+				$props[ $prop ] = $mailer->$prop;
+			}
+			self::$snapshot = array(
+				'mailer' => $mailer,
+				'props'  => $props,
+			);
+		}
 
 		$encryption = (string) $this->settings->get( 'smtp_encryption' );
 
@@ -126,7 +155,12 @@ final class Smtp {
 		$mailer->SMTPSecure  = in_array( $encryption, array( 'ssl', 'tls' ), true ) ? $encryption : ''; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		$mailer->SMTPAutoTLS = 'none' !== $encryption || (bool) $this->settings->get( 'smtp_autotls' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		$mailer->SMTPAuth    = (bool) $this->settings->get( 'smtp_auth' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-		$mailer->Timeout     = 20; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		/**
+		 * Filters the SMTP connection timeout.
+		 *
+		 * @param int $seconds Default 10.
+		 */
+		$mailer->Timeout     = max( 1, (int) apply_filters( 'crforms_smtp_timeout', 10 ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 
 		if ( $mailer->SMTPAuth ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 			$mailer->Username = (string) $this->settings->get( 'smtp_username' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
@@ -135,9 +169,21 @@ final class Smtp {
 
 		if ( null !== self::$debug ) {
 			$mailer->SMTPDebug   = 2; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-			$mailer->Debugoutput = static function ( $line ): void { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-				// Hide the base64 credentials PHPMailer prints during AUTH LOGIN.
-				$line         = preg_replace( '/^(CLIENT -> SERVER: )[A-Za-z0-9+\/=]{12,}\s*$/m', '$1[credentials hidden]', (string) $line );
+			$in_auth             = false;
+			$mailer->Debugoutput = static function ( $line ) use ( &$in_auth ): void { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				$line = (string) $line;
+
+				// Hide the credentials of every AUTH method: what follows "AUTH <method>" (PLAIN, XOAUTH2)
+				// and every client line until the server accepts or refuses (LOGIN, CRAM-MD5).
+				if ( preg_match( '/^CLIENT -> SERVER: AUTH \S+/i', $line, $match ) ) {
+					$in_auth = true;
+					$line    = $match[0] . ( strlen( rtrim( $line ) ) > strlen( $match[0] ) ? ' [credentials hidden]' : '' ) . "\n";
+				} elseif ( $in_auth && str_starts_with( $line, 'CLIENT -> SERVER: ' ) ) {
+					$line = "CLIENT -> SERVER: [credentials hidden]\n";
+				} elseif ( $in_auth && preg_match( '/^SERVER -> CLIENT: [245]\d\d /', $line ) && ! preg_match( '/^SERVER -> CLIENT: 334/', $line ) ) {
+					$in_auth = false;
+				}
+
 				self::$debug .= $line;
 			};
 		}

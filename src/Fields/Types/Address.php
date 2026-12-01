@@ -194,24 +194,18 @@ final class Address extends FieldType {
 		$html     = '<div class="crforms-row crforms-address">';
 
 		foreach ( $this->parts( $field ) as $key => $part ) {
-			$id = $ctx['id'] . '-' . $key;
-
-			$html .= sprintf(
-				'<div class="crforms-subfield crforms-subfield--%1$s"><input%2$s><label class="crforms-sublabel" for="%3$s">%4$s</label></div>',
-				esc_attr( $key ),
-				self::attributes(
-					array(
-						'type'         => 'text',
-						'id'           => $id,
-						'name'         => $ctx['name'] . '[' . $key . ']',
-						'value'        => (string) ( $value[ $key ] ?? '' ),
-						'class'        => 'crforms-input',
-						'autocomplete' => $part[1],
-						'required'     => $required && $part[2],
-					)
+			$html .= self::subfield(
+				$key,
+				array(
+					'type'         => 'text',
+					'id'           => $ctx['id'] . '-' . $key,
+					'name'         => $ctx['name'] . '[' . $key . ']',
+					'value'        => (string) ( $value[ $key ] ?? '' ),
+					'class'        => 'crforms-input',
+					'autocomplete' => $part[1],
+					'required'     => $required && $part[2],
 				),
-				esc_attr( $id ),
-				esc_html( $part[0] )
+				$part[0]
 			);
 		}
 

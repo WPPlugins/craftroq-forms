@@ -52,6 +52,57 @@ final class Entry {
 	}
 
 	/**
+	 * The sender's name and email, the first ones answered, and up to three other answers
+	 * as a preview.
+	 *
+	 * @param callable $format Turns a stored value into plain text: fn( array $item ): string.
+	 * @return array{name: string, email: string, parts: string[]}
+	 */
+	public function sender( callable $format ): array {
+		$name    = '';
+		$email   = '';
+		$parts   = array();
+		$skipped = array( 'hidden', 'signature', 'file', 'consent', 'page_break', 'section', 'html' );
+
+		foreach ( $this->data as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$type = (string) ( $item['type'] ?? '' );
+			$text = trim( (string) $format( $item ) );
+
+			if ( '' === $text ) {
+				continue;
+			}
+			if ( 'name' === $type && '' === $name ) {
+				$name = $text;
+				continue;
+			}
+			if ( 'email' === $type && '' === $email ) {
+				$email = $text;
+				continue;
+			}
+			if ( ! in_array( $type, $skipped, true ) && count( $parts ) < 3 ) {
+				$parts[] = str_replace( "\n", ' ', $text );
+			}
+		}
+
+		return array(
+			'name'  => $name,
+			'email' => $email,
+			'parts' => $parts,
+		);
+	}
+
+	/**
+	 * Title for an entry with no name or email: "Entry #12".
+	 */
+	public function fallback_title(): string {
+		/* translators: %d: entry ID */
+		return sprintf( __( 'Entry #%d', 'craftroq-forms' ), $this->id );
+	}
+
+	/**
 	 * Submission time as a Unix timestamp.
 	 */
 	public function timestamp(): int {

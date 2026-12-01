@@ -243,28 +243,19 @@ class Name extends FieldType {
 		$html         = '<div class="crforms-row crforms-name">';
 
 		foreach ( $parts as $part => $sublabel ) {
-			$id         = $ctx['id'] . '-' . $part;
-			$attributes = array(
-				'type'         => 'text',
-				'id'           => $id,
-				'name'         => $ctx['name'] . '[' . $part . ']',
-				'value'        => (string) ( $value[ $part ] ?? '' ),
-				'class'        => 'crforms-input',
-				'placeholder'  => $field[ $part . '_placeholder' ] ?? '',
-				'autocomplete' => $autocomplete[ $part ],
-				'required'     => 'middle' !== $part && ! empty( $ctx['aria']['required'] ),
-			);
-
-			if ( 'first' === $part && ! empty( $ctx['aria']['aria-describedby'] ) ) {
-				$attributes['aria-describedby'] = $ctx['aria']['aria-describedby'];
-			}
-
-			$html .= sprintf(
-				'<div class="crforms-subfield crforms-subfield--%1$s"><input%2$s><label class="crforms-sublabel" for="%3$s">%4$s</label></div>',
-				esc_attr( $part ),
-				self::attributes( $attributes ),
-				esc_attr( $id ),
-				esc_html( $sublabel )
+			$html .= self::subfield(
+				$part,
+				array(
+					'type'         => 'text',
+					'id'           => $ctx['id'] . '-' . $part,
+					'name'         => $ctx['name'] . '[' . $part . ']',
+					'value'        => (string) ( $value[ $part ] ?? '' ),
+					'class'        => 'crforms-input',
+					'placeholder'  => $field[ $part . '_placeholder' ] ?? '',
+					'autocomplete' => $autocomplete[ $part ],
+					'required'     => 'middle' !== $part && ! empty( $ctx['aria']['required'] ),
+				),
+				$sublabel
 			);
 		}
 
