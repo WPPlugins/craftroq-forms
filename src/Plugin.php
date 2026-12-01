@@ -110,6 +110,7 @@ final class Plugin {
 		( new Block( $this ) )->register();
 		( new Retention( $this->entries, $this->settings ) )->register();
 		( new Privacy( $this ) )->register();
+		( new Drafts\SaveResume( $this ) )->register();
 
 		add_action(
 			'rest_api_init',

@@ -1314,6 +1314,306 @@
 	}
 
 	/* =========================================================
+	 * Save and continue later
+	 * ======================================================= */
+
+	function post( fields ) {
+		var data = new FormData();
+		Object.keys( fields ).forEach( function ( key ) {
+			data.append( key, fields[ key ] );
+		} );
+
+		return fetch( config.ajaxUrl, {
+			method: 'POST',
+			body: data,
+			credentials: 'same-origin',
+			headers: { Accept: 'application/json' },
+		} ).then( function ( response ) {
+			return response.json();
+		} );
+	}
+
+	/** The form's answers as name/value pairs. Files and signatures are left out. */
+	function draftPairs( form ) {
+		var pairs = [];
+
+		Array.prototype.forEach.call( form.elements, function ( el ) {
+			if ( ! el.name || el.name.indexOf( 'crforms[' ) !== 0 || el.disabled || el.type === 'file' || el.classList.contains( 'crforms-signature__data' ) || el.closest( '.crforms-repeater__template' ) ) {
+				return;
+			}
+			if ( ( el.type === 'checkbox' || el.type === 'radio' ) && ! el.checked ) {
+				return;
+			}
+			if ( el.tagName === 'SELECT' && el.multiple ) {
+				Array.prototype.forEach.call( el.selectedOptions, function ( option ) {
+					pairs.push( [ el.name, option.value ] );
+				} );
+				return;
+			}
+			pairs.push( [ el.name, el.value ] );
+		} );
+
+		return pairs;
+	}
+
+	/** Adds repeater rows until each repeater has as many rows as the saved answers, and maps their row numbers. */
+	function prepareRepeaters( form, pairs ) {
+		var map = {};
+		var focused = document.activeElement;
+		var scrollY = window.scrollY;
+
+		all( form, '.crforms-repeater' ).forEach( function ( box ) {
+			var field = box.closest( '.crforms-field' );
+			var id = field ? field.dataset.fieldId : '';
+			var rows = box.querySelector( '.crforms-repeater__rows' );
+			var add = box.querySelector( '.crforms-repeater__add' );
+			var prefix = 'crforms[' + id + '][';
+			var saved = [];
+
+			pairs.forEach( function ( pair ) {
+				if ( pair[ 0 ].indexOf( prefix ) === 0 ) {
+					var index = pair[ 0 ].slice( prefix.length ).split( ']' )[ 0 ];
+					if ( saved.indexOf( index ) === -1 ) {
+						saved.push( index );
+					}
+				}
+			} );
+
+			while ( add && rows.children.length < saved.length && ! add.hidden ) {
+				add.click();
+			}
+
+			saved.forEach( function ( index, position ) {
+				var row = rows.children[ position ];
+				if ( row ) {
+					map[ prefix + index + ']' ] = prefix + row.dataset.index + ']';
+				}
+			} );
+		} );
+
+		// Adding a row focuses it; put focus and scroll back where the visitor left them.
+		if ( focused !== document.activeElement ) {
+			if ( focused && focused !== document.body && focused.focus ) {
+				focused.focus( { preventScroll: true } );
+			} else if ( document.activeElement && form.contains( document.activeElement ) ) {
+				document.activeElement.blur();
+			}
+		}
+		window.scrollTo( window.scrollX, scrollY );
+
+		return map;
+	}
+
+	function restoreDraft( form, pairs ) {
+		var map = prepareRepeaters( form, pairs );
+		var touched = [];
+
+		pairs.forEach( function ( pair ) {
+			var name = pair[ 0 ];
+			Object.keys( map ).forEach( function ( from ) {
+				if ( name.indexOf( from ) === 0 ) {
+					name = map[ from ] + name.slice( from.length );
+				}
+			} );
+
+			all( form, '[name="' + ( window.CSS && CSS.escape ? CSS.escape( name ) : name ) + '"]' ).forEach( function ( el ) {
+				if ( el.closest( '.crforms-repeater__template' ) || el.type === 'file' ) {
+					return;
+				}
+				if ( el.type === 'checkbox' || el.type === 'radio' ) {
+					if ( el.value === pair[ 1 ] ) {
+						el.checked = true;
+					}
+				} else if ( el.tagName === 'SELECT' && el.multiple ) {
+					Array.prototype.forEach.call( el.options, function ( option ) {
+						if ( option.value === pair[ 1 ] ) {
+							option.selected = true;
+						}
+					} );
+				} else {
+					el.value = pair[ 1 ];
+				}
+				if ( touched.indexOf( el ) === -1 ) {
+					touched.push( el );
+				}
+			} );
+		} );
+
+		touched.forEach( function ( el ) {
+			el.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			el.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+		} );
+	}
+
+	/** Remembers the resume token in the form, so sending it deletes the draft. */
+	function setResumeToken( form, token ) {
+		var input = form.querySelector( 'input[name="crforms_resume"]' );
+		if ( ! input ) {
+			input = document.createElement( 'input' );
+			input.type = 'hidden';
+			input.name = 'crforms_resume';
+			form.appendChild( input );
+		}
+		input.value = token;
+	}
+
+	function resumeToken( form ) {
+		var input = form.querySelector( 'input[name="crforms_resume"]' );
+		return input ? input.value : '';
+	}
+
+	function pageUrl() {
+		var url = new URL( window.location.href );
+		url.searchParams.delete( config.resumeArg || 'crforms_resume' );
+		url.hash = '';
+		return url.toString();
+	}
+
+	function el( tag, attrs, text ) {
+		var node = document.createElement( tag );
+		Object.keys( attrs || {} ).forEach( function ( key ) {
+			node.setAttribute( key, attrs[ key ] );
+		} );
+		if ( text ) {
+			node.textContent = text;
+		}
+		return node;
+	}
+
+	function showSavePanel( form, panel, data ) {
+		var id = form.closest( '.crforms-wrap' ).id + '-save';
+		panel.textContent = '';
+		panel.appendChild( el( 'p', { class: 'crforms-save-panel__message' }, data.message || '' ) );
+
+		var linkRow = el( 'div', { class: 'crforms-save-panel__row' } );
+		linkRow.appendChild( el( 'label', { class: 'crforms-sr-only', for: id + '-link' }, i18n.linkLabel || 'Your private link' ) );
+		var link = el( 'input', { type: 'text', id: id + '-link', class: 'crforms-save-panel__link', readonly: 'readonly' } );
+		link.value = data.url;
+		var copy = el( 'button', { type: 'button', class: 'crforms-save-panel__button' }, i18n.copy || 'Copy link' );
+		copy.addEventListener( 'click', function () {
+			link.select();
+			var done = function () {
+				copy.textContent = i18n.copied || 'Copied!';
+				setTimeout( function () {
+					copy.textContent = i18n.copy || 'Copy link';
+				}, 2000 );
+			};
+			if ( navigator.clipboard ) {
+				navigator.clipboard.writeText( data.url ).then( done, function () {} );
+			} else {
+				document.execCommand( 'copy' );
+				done();
+			}
+		} );
+		linkRow.appendChild( link );
+		linkRow.appendChild( copy );
+		panel.appendChild( linkRow );
+
+		var emailRow = el( 'div', { class: 'crforms-save-panel__row' } );
+		emailRow.appendChild( el( 'label', { class: 'crforms-save-panel__label', for: id + '-email' }, i18n.emailMe || 'Email me the link' ) );
+		var email = el( 'input', { type: 'email', id: id + '-email', class: 'crforms-save-panel__email', autocomplete: 'email', placeholder: i18n.emailLabel || 'Your email address' } );
+		var send = el( 'button', { type: 'button', class: 'crforms-save-panel__button' }, i18n.send || 'Send' );
+		var status = el( 'p', { class: 'crforms-save-panel__status', role: 'status', 'aria-live': 'polite' } );
+		send.addEventListener( 'click', function () {
+			if ( ! email.value || ! email.checkValidity() ) {
+				email.focus();
+				return;
+			}
+			send.disabled = true;
+			post( { action: 'crforms_draft_email', form_id: form.dataset.formId, token: data.token, email: email.value } ).then( function ( reply ) {
+				status.textContent = reply.message || '';
+				status.classList.toggle( 'is-error', ! reply.success );
+				send.disabled = !! reply.success;
+			} ).catch( function () {
+				status.textContent = i18n.error || 'Something went wrong. Please try again.';
+				status.classList.add( 'is-error' );
+				send.disabled = false;
+			} );
+		} );
+		var emailWrap = el( 'div', { class: 'crforms-save-panel__email-wrap' } );
+		emailWrap.appendChild( email );
+		emailWrap.appendChild( send );
+		emailRow.appendChild( emailWrap );
+		panel.appendChild( emailRow );
+		panel.appendChild( status );
+
+		panel.hidden = false;
+		link.focus();
+		link.select();
+	}
+
+	function setupSaveResume( form ) {
+		var wrap = form.querySelector( '.crforms-save-wrap' );
+		if ( ! wrap ) {
+			return;
+		}
+
+		var button = wrap.querySelector( '.crforms-save-later' );
+		var panel = wrap.querySelector( '.crforms-save-panel' );
+		wrap.hidden = false;
+
+		button.addEventListener( 'click', function () {
+			var label = button.textContent;
+			var hp = form.querySelector( 'input[name="crforms_hp"]' );
+			button.disabled = true;
+			button.textContent = i18n.saving || 'Saving…';
+
+			post( {
+				action: 'crforms_draft_save',
+				form_id: form.dataset.formId,
+				token: resumeToken( form ),
+				page_url: pageUrl(),
+				crforms_hp: hp ? hp.value : '',
+				draft: JSON.stringify( draftPairs( form ) ),
+			} ).then( function ( data ) {
+				button.disabled = false;
+				button.textContent = label;
+				if ( ! data.success ) {
+					showMessage( form, data.message || i18n.error, 'error', false );
+					return;
+				}
+				hideMessage( form );
+				setResumeToken( form, data.token );
+				showSavePanel( form, panel, data );
+				dispatch( form, 'draftsaved', data );
+			} ).catch( function () {
+				button.disabled = false;
+				button.textContent = label;
+				showMessage( form, i18n.error || 'Something went wrong. Please try again.', 'error', false );
+			} );
+		} );
+
+		form.addEventListener( 'crforms:success', function () {
+			panel.hidden = true;
+			panel.textContent = '';
+			var input = form.querySelector( 'input[name="crforms_resume"]' );
+			if ( input ) {
+				input.remove();
+			}
+		} );
+
+		var token = new URLSearchParams( window.location.search ).get( config.resumeArg || 'crforms_resume' );
+		if ( ! token ) {
+			return;
+		}
+
+		post( { action: 'crforms_draft_load', form_id: form.dataset.formId, token: token } ).then( function ( data ) {
+			if ( ! data.success ) {
+				// Other forms on the page get the same token; only speak up when no form took it.
+				if ( ! document.querySelector( 'form.crforms-form.crforms-resumed' ) ) {
+					showMessage( form, data.message || '', 'error', false );
+				}
+				return;
+			}
+			form.classList.add( 'crforms-resumed' );
+			restoreDraft( form, data.pairs || [] );
+			setResumeToken( form, token );
+			showMessage( form, data.message || '', 'success', false );
+			dispatch( form, 'draftloaded', data );
+		} ).catch( function () {} );
+	}
+
+	/* =========================================================
 	 * Boot
 	 * ======================================================= */
 
@@ -1374,6 +1674,7 @@
 
 		dispatch( form, 'init' );
 		setupSteps( form );
+		setupSaveResume( form );
 	}
 
 	CRForms.init = init;

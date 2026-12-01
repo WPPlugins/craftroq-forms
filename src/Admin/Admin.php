@@ -27,12 +27,16 @@ final class Admin {
 	 */
 	private array $pages = array();
 
+	private ReviewNotice $review_notice;
+
 	/**
 	 * Constructor.
 	 *
 	 * @param Plugin $plugin Plugin.
 	 */
-	public function __construct( private Plugin $plugin ) {}
+	public function __construct( private Plugin $plugin ) {
+		$this->review_notice = new ReviewNotice( $plugin );
+	}
 
 	/**
 	 * Hooks the admin.
@@ -50,6 +54,8 @@ final class Admin {
 		}
 
 		( new Actions( $this->plugin ) )->register();
+		$this->review_notice->register();
+		( new DashboardWidget( $this->plugin ) )->register();
 	}
 
 	/**
@@ -477,13 +483,22 @@ final class Admin {
 	}
 
 	/**
-	 * Notices after admin actions, passed in the crforms_notice query arg.
+	 * Notices after admin actions, passed in the crforms_notice query arg,
+	 * and the review request when it is due.
 	 */
 	public function notices(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
 		$notice = isset( $_GET['crforms_notice'] ) ? sanitize_key( $_GET['crforms_notice'] ) : '';
 
-		if ( '' === $notice || ! $this->is_plugin_screen() ) {
+		if ( ! $this->is_plugin_screen() ) {
+			return;
+		}
+
+		if ( ! $this->is_builder() ) {
+			$this->review_notice->maybe_print();
+		}
+
+		if ( '' === $notice ) {
 			return;
 		}
 

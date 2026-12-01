@@ -72,6 +72,16 @@ final class SettingsSchema {
 						'label' => __( 'Title of the first step', 'craftroq-forms' ),
 						'show'  => array( 'progress_style' => array( 'bar', 'steps' ) ),
 					),
+					'save_resume'          => array(
+						'type'  => 'checkbox',
+						'label' => __( 'Let visitors save and continue later', 'craftroq-forms' ),
+						'help'  => __( 'Adds a button that saves the answers and gives the visitor a private link to finish the form, which they can also have emailed to them. Files and signatures are not saved.', 'craftroq-forms' ),
+					),
+					'save_resume_text'     => array(
+						'type'  => 'text',
+						'label' => __( 'Save button text', 'craftroq-forms' ),
+						'show'  => array( 'save_resume' => array( 'true' ) ),
+					),
 				),
 			),
 			'confirmation'  => array(

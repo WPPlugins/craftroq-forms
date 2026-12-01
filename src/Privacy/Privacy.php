@@ -163,6 +163,7 @@ final class Privacy {
 		wp_add_privacy_policy_content(
 			'CraftRoq Forms',
 			'<p>' . esc_html__( 'When you submit a form on this site, we store the information you enter, the page you submitted it from and the time. Depending on our settings we also store your IP address and browser details to help prevent spam. Entries are kept until we delete them or, if set, for a limited number of days.', 'craftroq-forms' ) . '</p>'
+			. '<p>' . esc_html__( 'If you save a form to finish later, we keep your answers for up to 30 days, or until you send the form, so that you can come back to it with your private link. If you ask us to email you the link, we keep your email address with the saved answers.', 'craftroq-forms' ) . '</p>'
 		);
 	}
 

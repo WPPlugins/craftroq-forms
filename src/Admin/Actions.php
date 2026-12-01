@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * admin-post.php handlers: creating, duplicating and trashing forms, entry
- * actions, settings, CSV export and form import/export.
+ * actions and notes, settings, CSV export and form import/export.
  */
 final class Actions {
 
@@ -33,6 +33,8 @@ final class Actions {
 			'crforms_create_form'    => 'create_form',
 			'crforms_form_action'    => 'form_action',
 			'crforms_entry_action'   => 'entry_action',
+			'crforms_add_note'       => 'add_note',
+			'crforms_delete_note'    => 'delete_note',
 			'crforms_save_settings'  => 'save_settings',
 			'crforms_export_entries' => 'export_entries',
 			'crforms_export_forms'   => 'export_forms',
@@ -240,6 +242,71 @@ final class Actions {
 		}
 
 		$this->back( $back );
+	}
+
+	/**
+	 * URL that deletes one note of an entry.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @param int $note_id  Note ID.
+	 */
+	public static function delete_note_url( int $entry_id, int $note_id ): string {
+		return wp_nonce_url(
+			add_query_arg(
+				array(
+					'action'   => 'crforms_delete_note',
+					'entry_id' => $entry_id,
+					'note_id'  => $note_id,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			'crforms_delete_note_' . $note_id
+		);
+	}
+
+	/**
+	 * Adds a private note to an entry.
+	 */
+	public function add_note(): void {
+		$this->authorize();
+
+		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
+		check_admin_referer( 'crforms_add_note_' . $entry_id );
+
+		$entry = $this->plugin->entries()->find( $entry_id );
+		if ( ! $entry ) {
+			$this->back( admin_url( 'admin.php?page=craftroq-forms-entries' ) );
+		}
+
+		$text = isset( $_POST['note'] ) ? trim( sanitize_textarea_field( wp_unslash( $_POST['note'] ) ) ) : '';
+
+		if ( '' !== $text ) {
+			$this->plugin->entries()->add_note( $entry_id, mb_substr( $text, 0, 5000 ), get_current_user_id() );
+		}
+
+		wp_safe_redirect( $entry->admin_url() . '#crforms-notes' );
+		exit;
+	}
+
+	/**
+	 * Deletes a note of an entry.
+	 */
+	public function delete_note(): void {
+		$this->authorize();
+
+		$entry_id = isset( $_GET['entry_id'] ) ? absint( $_GET['entry_id'] ) : 0;
+		$note_id  = isset( $_GET['note_id'] ) ? absint( $_GET['note_id'] ) : 0;
+		check_admin_referer( 'crforms_delete_note_' . $note_id );
+
+		$entry = $this->plugin->entries()->find( $entry_id );
+		if ( ! $entry ) {
+			$this->back( admin_url( 'admin.php?page=craftroq-forms-entries' ) );
+		}
+
+		$this->plugin->entries()->delete_note( $entry_id, $note_id );
+
+		wp_safe_redirect( $entry->admin_url() . '#crforms-notes' );
+		exit;
 	}
 
 	/**

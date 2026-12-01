@@ -58,6 +58,8 @@ final class Form {
 			'captcha'              => false,
 			'progress_style'       => 'bar',
 			'first_step_title'     => __( 'Your details', 'craftroq-forms' ),
+			'save_resume'          => false,
+			'save_resume_text'     => __( 'Save and continue later', 'craftroq-forms' ),
 			'notifications'        => array(
 				array(
 					'enabled'    => true,

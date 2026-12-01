@@ -58,22 +58,30 @@ final class Renderer {
 			'window.crformsConfig = ' . wp_json_encode(
 				array(
 					'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+					'resumeArg'  => \CraftRoq\CRForms\Drafts\SaveResume::QUERY_ARG,
 					'minSeconds' => \CraftRoq\CRForms\Submission\Handler::MIN_SECONDS,
 					'currency'   => \CraftRoq\CRForms\Payments\Currency::config(),
 					'i18n'       => array(
-						'required'  => __( 'This field is required.', 'craftroq-forms' ),
-						'error'     => __( 'Something went wrong. Please try again.', 'craftroq-forms' ),
-						'fix'       => __( 'Please correct the highlighted fields.', 'craftroq-forms' ),
-						'next'      => __( 'Next', 'craftroq-forms' ),
-						'previous'  => __( 'Previous', 'craftroq-forms' ),
+						'required'   => __( 'This field is required.', 'craftroq-forms' ),
+						'error'      => __( 'Something went wrong. Please try again.', 'craftroq-forms' ),
+						'fix'        => __( 'Please correct the highlighted fields.', 'craftroq-forms' ),
+						'next'       => __( 'Next', 'craftroq-forms' ),
+						'previous'   => __( 'Previous', 'craftroq-forms' ),
 						/* translators: 1: current step, 2: total steps */
-						'step'      => __( 'Step %1$d of %2$d', 'craftroq-forms' ),
+						'step'       => __( 'Step %1$d of %2$d', 'craftroq-forms' ),
 						/* translators: %s: maximum file size */
-						'tooLarge'  => __( 'This file is larger than %s.', 'craftroq-forms' ),
+						'tooLarge'   => __( 'This file is larger than %s.', 'craftroq-forms' ),
 						/* translators: %d: maximum number of files */
-						'tooMany'   => __( 'Please choose no more than %d files.', 'craftroq-forms' ),
-						'wrongType' => __( 'This file type is not allowed.', 'craftroq-forms' ),
-						'remove'    => __( 'Remove file', 'craftroq-forms' ),
+						'tooMany'    => __( 'Please choose no more than %d files.', 'craftroq-forms' ),
+						'wrongType'  => __( 'This file type is not allowed.', 'craftroq-forms' ),
+						'remove'     => __( 'Remove file', 'craftroq-forms' ),
+						'saving'     => __( 'Saving…', 'craftroq-forms' ),
+						'copy'       => __( 'Copy link', 'craftroq-forms' ),
+						'copied'     => __( 'Copied!', 'craftroq-forms' ),
+						'linkLabel'  => __( 'Your private link', 'craftroq-forms' ),
+						'emailMe'    => __( 'Email me the link', 'craftroq-forms' ),
+						'emailLabel' => __( 'Your email address', 'craftroq-forms' ),
+						'send'       => __( 'Send', 'craftroq-forms' ),
 					),
 				)
 			) . ';',
@@ -311,6 +319,14 @@ final class Renderer {
 			'<div class="crforms-submit-wrap"><button type="submit" class="crforms-submit">%s</button></div>',
 			esc_html( (string) $form->setting( 'submit_text' ) )
 		);
+
+		// Needs JavaScript, so it starts hidden and the script reveals it.
+		if ( \CraftRoq\CRForms\Drafts\SaveResume::enabled_for( $form ) ) {
+			$html .= sprintf(
+				'<div class="crforms-save-wrap" hidden><button type="button" class="crforms-save-later">%s</button><div class="crforms-save-panel" hidden></div></div>',
+				esc_html( (string) $form->setting( 'save_resume_text' ) )
+			);
+		}
 
 		return $html . '</form>';
 	}

@@ -2,22 +2,23 @@
 # This file is distributed under the GPL-3.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: CraftRoq Forms 1.0.0\n"
+"Project-Id-Version: CraftRoq Forms 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/craftroq-forms\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-04T21:30:21+00:00\n"
+"POT-Creation-Date: 2026-12-01T12:14:55+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: craftroq-forms\n"
 
 #. Plugin Name of the plugin
 #: craftroq-forms.php
-#: src/Admin/Admin.php:71
-#: src/Admin/Admin.php:72
+#: src/Admin/Admin.php:77
+#: src/Admin/Admin.php:78
+#: src/Admin/DashboardWidget.php:51
 #: templates/admin/header.php:25
 #: templates/admin/header.php:31
 msgid "CraftRoq Forms"
@@ -47,149 +48,151 @@ msgstr ""
 msgid "CraftRoq Forms requires PHP 8.1 or newer and is not running."
 msgstr ""
 
-#: src/Admin/Actions.php:96
+#: src/Admin/Actions.php:98
 #: src/Admin/EntriesTable.php:211
 #: src/Admin/FormsTable.php:171
+#: src/Admin/ReviewNotice.php:89
 #: src/Notifications/Smtp.php:201
 #: src/Notifications/Smtp.php:261
 msgid "Sorry, you are not allowed to do that."
 msgstr ""
 
-#: src/Admin/Actions.php:139
+#: src/Admin/Actions.php:141
 msgid "The form could not be created."
 msgstr ""
 
-#: src/Admin/Actions.php:281
+#: src/Admin/Actions.php:348
 msgid "Please choose a form to export."
 msgstr ""
 
 #. translators: %s: number of unread entries
-#: src/Admin/Admin.php:67
+#: src/Admin/Admin.php:73
 #, php-format
 msgid "%s unread entry"
 msgid_plural "%s unread entries"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/Admin.php:80
+#: src/Admin/Admin.php:86
 msgid "All Forms"
 msgstr ""
 
-#: src/Admin/Admin.php:81
+#: src/Admin/Admin.php:87
 msgid "Add New Form"
 msgstr ""
 
-#: src/Admin/Admin.php:81
+#: src/Admin/Admin.php:87
 msgid "Add New"
 msgstr ""
 
-#: src/Admin/Admin.php:82
+#: src/Admin/Admin.php:88
 #: src/Admin/FormsTable.php:77
 #: src/Admin/FormsTable.php:280
 #: templates/admin/entries.php:21
-#: templates/admin/entry.php:24
+#: templates/admin/entry.php:25
 #: templates/admin/header.php:17
 #: assets/js/builder.js:1399
 msgid "Entries"
 msgstr ""
 
-#: src/Admin/Admin.php:83
-#: src/Admin/Admin.php:532
+#: src/Admin/Admin.php:89
+#: src/Admin/Admin.php:547
 #: templates/admin/header.php:18
 #: templates/admin/settings.php:22
 #: assets/js/builder.js:1375
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/Admin.php:84
+#: src/Admin/Admin.php:90
 #: templates/admin/header.php:19
 #: templates/admin/tools.php:17
 msgid "Import & Export"
 msgstr ""
 
-#: src/Admin/Admin.php:87
+#: src/Admin/Admin.php:93
 msgid "Upgrade to Pro"
 msgstr ""
 
-#: src/Admin/Admin.php:174
+#: src/Admin/Admin.php:180
+#: src/Frontend/Renderer.php:80
 msgid "Copied!"
 msgstr ""
 
-#: src/Admin/Admin.php:175
+#: src/Admin/Admin.php:181
 msgid "Delete permanently? This cannot be undone."
 msgstr ""
 
-#: src/Admin/Admin.php:246
+#: src/Admin/Admin.php:252
 #: src/Forms/SettingsSchema.php:27
 #: src/Settings.php:226
 #: assets/js/builder.js:489
 msgid "General"
 msgstr ""
 
-#: src/Admin/Admin.php:247
+#: src/Admin/Admin.php:253
 msgid "Advanced"
 msgstr ""
 
-#: src/Admin/Admin.php:268
+#: src/Admin/Admin.php:274
 msgid "Standard fields"
 msgstr ""
 
-#: src/Admin/Admin.php:269
+#: src/Admin/Admin.php:275
 msgid "Advanced fields"
 msgstr ""
 
-#: src/Admin/Admin.php:270
+#: src/Admin/Admin.php:276
 msgid "Pricing & calculations"
 msgstr ""
 
-#: src/Admin/Admin.php:271
+#: src/Admin/Admin.php:277
 #: src/Fields/Types/ChoiceField.php:190
 msgid "Layout"
 msgstr ""
 
-#: src/Admin/Admin.php:367
+#: src/Admin/Admin.php:373
 #: src/Rest/FormsController.php:209
 msgid "Form not found."
 msgstr ""
 
-#: src/Admin/Admin.php:411
+#: src/Admin/Admin.php:417
 msgid "Entry not found."
 msgstr ""
 
 #. translators: %s: number of forms
-#: src/Admin/Admin.php:494
+#: src/Admin/Admin.php:509
 #, php-format
 msgid "%s form imported."
 msgid_plural "%s forms imported."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/Admin.php:495
+#: src/Admin/Admin.php:510
 msgid "The file could not be imported. Please choose a CraftRoq Forms export file (.json)."
 msgstr ""
 
-#: src/Admin/Admin.php:496
+#: src/Admin/Admin.php:511
 msgid "Settings saved."
 msgstr ""
 
-#: src/Admin/Admin.php:497
+#: src/Admin/Admin.php:512
 msgid "Form duplicated."
 msgstr ""
 
-#: src/Admin/Admin.php:498
+#: src/Admin/Admin.php:513
 msgid "Form moved to the trash."
 msgstr ""
 
-#: src/Admin/Admin.php:499
+#: src/Admin/Admin.php:514
 msgid "Form restored."
 msgstr ""
 
-#: src/Admin/Admin.php:500
+#: src/Admin/Admin.php:515
 msgid "Form and its entries deleted permanently."
 msgstr ""
 
 #. translators: %s: number of forms
-#: src/Admin/Admin.php:502
+#: src/Admin/Admin.php:517
 #, php-format
 msgid "%s form updated."
 msgid_plural "%s forms updated."
@@ -197,7 +200,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of entries
-#: src/Admin/Admin.php:504
+#: src/Admin/Admin.php:519
 #, php-format
 msgid "%s entry updated."
 msgid_plural "%s entries updated."
@@ -205,29 +208,29 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of entries
-#: src/Admin/Admin.php:506
+#: src/Admin/Admin.php:521
 #, php-format
 msgid "%s entry deleted permanently."
 msgid_plural "%s entries deleted permanently."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/Admin.php:507
+#: src/Admin/Admin.php:522
 msgid "Entry moved to the trash."
 msgstr ""
 
-#: src/Admin/Admin.php:508
+#: src/Admin/Admin.php:523
 msgid "Nothing was selected."
 msgstr ""
 
-#: src/Admin/Admin.php:531
+#: src/Admin/Admin.php:546
 #: templates/admin/forms.php:16
 #: templates/admin/forms.php:25
 #: templates/admin/header.php:16
 msgid "Forms"
 msgstr ""
 
-#: src/Admin/Admin.php:536
+#: src/Admin/Admin.php:551
 msgid "Get Pro"
 msgstr ""
 
@@ -252,7 +255,7 @@ msgstr ""
 #: src/Admin/Csv.php:59
 #: src/Admin/EntriesTable.php:119
 #: src/Admin/EntriesTable.php:155
-#: templates/admin/entry.php:112
+#: templates/admin/entry.php:113
 msgid "Starred"
 msgstr ""
 
@@ -262,7 +265,7 @@ msgstr ""
 
 #: src/Admin/Csv.php:59
 #: src/Privacy/Privacy.php:104
-#: templates/admin/entry.php:95
+#: templates/admin/entry.php:96
 msgid "IP address"
 msgstr ""
 
@@ -275,14 +278,77 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
+#: src/Admin/DashboardWidget.php:79
+msgid "You have not built a form yet. Start from a template, such as a contact or order form, and add it to a page with the CraftRoq Form block."
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:81
+#: src/Admin/FormsTable.php:244
+msgid "Create your first form"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:91
+msgid "Entries in the last 7 days"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:98
+#: src/Admin/EntriesTable.php:154
+#: src/Admin/EntriesTable.php:457
+msgid "Unread"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:107
+msgid "This week by form"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:113
+#: src/Admin/DashboardWidget.php:137
+#: src/Admin/EntriesTable.php:474
+#: templates/admin/entry.php:85
+msgid "(deleted form)"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:123
+msgid "No entries yet. They will appear here as soon as someone sends a form."
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:125
+msgid "Latest entries"
+msgstr ""
+
+#. translators: 1: form title, 2: time ago, e.g. "5 mins"
+#: src/Admin/DashboardWidget.php:136
+#, php-format
+msgid "%1$s, %2$s ago"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:149
+msgid "All entries"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:151
+#: templates/admin/entries.php:69
+#: assets/js/builder.js:1386
+msgid "All forms"
+msgstr ""
+
+#. translators: %d: entry ID
+#: src/Admin/DashboardWidget.php:184
+#: src/Admin/EntriesTable.php:410
+#: templates/admin/entry.php:32
+#, php-format
+msgid "Entry #%d"
+msgstr ""
+
 #: src/Admin/EntriesTable.php:127
 msgid "Entry"
 msgstr ""
 
 #: src/Admin/EntriesTable.php:128
+#: src/Drafts/SaveResume.php:392
 #: src/Privacy/Privacy.php:86
 #: templates/admin/entries.php:67
-#: templates/admin/entry.php:84
+#: templates/admin/entry.php:85
 #: assets/js/block.js:43
 msgid "Form"
 msgstr ""
@@ -292,17 +358,12 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-#: src/Admin/EntriesTable.php:154
-#: src/Admin/EntriesTable.php:457
-msgid "Unread"
-msgstr ""
-
 #: src/Admin/EntriesTable.php:156
 #: src/Admin/EntriesTable.php:513
 #: src/Admin/FormsTable.php:106
 #: src/Admin/FormsTable.php:284
 #: src/Admin/FormsTable.php:358
-#: templates/admin/entry.php:115
+#: templates/admin/entry.php:116
 msgid "Trash"
 msgstr ""
 
@@ -310,7 +371,7 @@ msgstr ""
 #: src/Admin/EntriesTable.php:505
 #: src/Admin/FormsTable.php:137
 #: src/Admin/FormsTable.php:271
-#: templates/admin/entry.php:107
+#: templates/admin/entry.php:108
 msgid "Restore"
 msgstr ""
 
@@ -318,7 +379,7 @@ msgstr ""
 #: src/Admin/EntriesTable.php:506
 #: src/Admin/FormsTable.php:138
 #: src/Admin/FormsTable.php:272
-#: templates/admin/entry.php:108
+#: templates/admin/entry.php:109
 msgid "Delete permanently"
 msgstr ""
 
@@ -332,7 +393,7 @@ msgstr ""
 
 #: src/Admin/EntriesTable.php:191
 #: src/Admin/EntriesTable.php:322
-#: templates/admin/entry.php:112
+#: templates/admin/entry.php:113
 msgid "Star"
 msgstr ""
 
@@ -356,18 +417,6 @@ msgstr ""
 msgid "Select entry %d"
 msgstr ""
 
-#. translators: %d: entry ID
-#: src/Admin/EntriesTable.php:410
-#: templates/admin/entry.php:31
-#, php-format
-msgid "Entry #%d"
-msgstr ""
-
-#: src/Admin/EntriesTable.php:474
-#: templates/admin/entry.php:84
-msgid "(deleted form)"
-msgstr ""
-
 #. translators: %s: human readable time difference
 #: src/Admin/EntriesTable.php:490
 #: templates/admin/email-tools.php:94
@@ -384,14 +433,14 @@ msgid "Mark read"
 msgstr ""
 
 #: src/Admin/EntriesTable.php:512
-#: templates/admin/entry.php:114
+#: templates/admin/entry.php:115
 msgid "Mark unread"
 msgstr ""
 
 #: src/Admin/FormsTable.php:75
 #: src/Fields/Types/Name.php:31
 #: src/Fields/Types/Repeater.php:148
-#: src/Forms/SettingsSchema.php:131
+#: src/Forms/SettingsSchema.php:141
 #: src/Forms/Templates.php:41
 msgid "Name"
 msgstr ""
@@ -434,10 +483,6 @@ msgstr ""
 
 #: src/Admin/FormsTable.php:243
 msgid "No forms yet"
-msgstr ""
-
-#: src/Admin/FormsTable.php:244
-msgid "Create your first form"
 msgstr ""
 
 #. translators: %s: form title
@@ -492,6 +537,119 @@ msgstr ""
 
 #: src/Admin/FormsTable.php:368
 msgid "Click to activate"
+msgstr ""
+
+#: src/Admin/ReviewNotice.php:53
+msgid "Is CraftRoq Forms working well for you?"
+msgstr ""
+
+#. translators: %s: number of entries
+#: src/Admin/ReviewNotice.php:57
+#, php-format
+msgid "Your forms have collected %s entry so far. If the plugin has saved you time, a short review on WordPress.org helps other site owners find it."
+msgid_plural "Your forms have collected %s entries so far. If the plugin has saved you time, a short review on WordPress.org helps other site owners find it."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/ReviewNotice.php:67
+msgid "Leave a review"
+msgstr ""
+
+#: src/Admin/ReviewNotice.php:69
+msgid "Maybe later"
+msgstr ""
+
+#: src/Admin/ReviewNotice.php:71
+msgid "I already did"
+msgstr ""
+
+#: src/Drafts/SaveResume.php:95
+#: src/Drafts/SaveResume.php:103
+#: src/Drafts/SaveResume.php:115
+msgid "Your answers could not be saved. Please try again later."
+msgstr ""
+
+#. translators: %s: date the link stops working
+#: src/Drafts/SaveResume.php:125
+#, php-format
+msgid "Your answers are saved. Use this private link to finish the form before %s. Anyone with the link can see your answers."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:144
+msgid "This link has expired or the form was already sent. Please fill in the form again."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:151
+msgid "Welcome back! Your saved answers are filled in. Files and signatures need adding again."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:167
+#: src/Fields/Types/Email.php:89
+#: src/Notifications/Smtp.php:245
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:173
+msgid "This link has expired. Please save the form again."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:177
+msgid "Too many emails were sent for this form. Please copy the link instead."
+msgstr ""
+
+#. translators: 1: form title, 2: site name
+#: src/Drafts/SaveResume.php:184
+#, php-format
+msgid "Finish \"%1$s\" on %2$s"
+msgstr ""
+
+#. translators: 1: form title, 2: site name
+#: src/Drafts/SaveResume.php:189
+#, php-format
+msgid "You saved your answers to \"%1$s\" on %2$s. Open this link to finish the form:"
+msgstr ""
+
+#. translators: %s: date
+#: src/Drafts/SaveResume.php:193
+#, php-format
+msgid "The link works until %s. Anyone with it can see your answers, so please do not share it."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:196
+msgid "If you did not ask for this email, you can ignore it."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:217
+msgid "The email could not be sent. Please copy the link instead."
+msgstr ""
+
+#. translators: %s: email address
+#: src/Drafts/SaveResume.php:226
+#, php-format
+msgid "We sent the link to %s."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:252
+#: src/Submission/Handler.php:156
+msgid "This form is not available."
+msgstr ""
+
+#: src/Drafts/SaveResume.php:353
+#: src/Drafts/SaveResume.php:368
+msgid "CraftRoq Forms saved forms"
+msgstr ""
+
+#: src/Drafts/SaveResume.php:388
+msgid "Saved forms"
+msgstr ""
+
+#: src/Drafts/SaveResume.php:396
+#: assets/js/builder.js:2278
+msgid "Saved"
+msgstr ""
+
+#: src/Drafts/SaveResume.php:400
+msgid "Expires"
 msgstr ""
 
 #: src/Fields/FieldType.php:152
@@ -765,11 +923,6 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
-#: src/Fields/Types/Email.php:89
-#: src/Notifications/Smtp.php:245
-msgid "Please enter a valid email address."
-msgstr ""
-
 #: src/Fields/Types/FileUpload.php:40
 msgid "File Upload"
 msgstr ""
@@ -992,12 +1145,12 @@ msgid "Next step"
 msgstr ""
 
 #: src/Fields/Types/PageBreak.php:97
-#: src/Frontend/Renderer.php:67
+#: src/Frontend/Renderer.php:68
 msgid "Next"
 msgstr ""
 
 #: src/Fields/Types/PageBreak.php:98
-#: src/Frontend/Renderer.php:68
+#: src/Frontend/Renderer.php:69
 msgid "Previous"
 msgstr ""
 
@@ -1370,15 +1523,19 @@ msgstr ""
 msgid "Your details"
 msgstr ""
 
-#: src/Forms/Form.php:64
+#: src/Forms/Form.php:62
+msgid "Save and continue later"
+msgstr ""
+
+#: src/Forms/Form.php:66
 #: src/Forms/Templates.php:73
 #: src/Forms/Templates.php:203
 #: src/Forms/Templates.php:267
 msgid "Admin notification"
 msgstr ""
 
-#: src/Forms/Form.php:66
-#: src/Forms/SettingsSchema.php:185
+#: src/Forms/Form.php:68
+#: src/Forms/SettingsSchema.php:195
 msgid "New entry: {form_title}"
 msgstr ""
 
@@ -1457,183 +1614,195 @@ msgstr ""
 msgid "Title of the first step"
 msgstr ""
 
+#: src/Forms/SettingsSchema.php:77
+msgid "Let visitors save and continue later"
+msgstr ""
+
 #: src/Forms/SettingsSchema.php:78
+msgid "Adds a button that saves the answers and gives the visitor a private link to finish the form, which they can also have emailed to them. Files and signatures are not saved."
+msgstr ""
+
+#: src/Forms/SettingsSchema.php:82
+msgid "Save button text"
+msgstr ""
+
+#: src/Forms/SettingsSchema.php:88
 msgid "Confirmation"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:83
+#: src/Forms/SettingsSchema.php:93
 msgid "After submission"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:85
+#: src/Forms/SettingsSchema.php:95
 msgid "Show a message"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:86
+#: src/Forms/SettingsSchema.php:96
 msgid "Go to a page on this site"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:87
+#: src/Forms/SettingsSchema.php:97
 msgid "Go to a URL"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:92
-#: src/Forms/SettingsSchema.php:174
+#: src/Forms/SettingsSchema.php:102
+#: src/Forms/SettingsSchema.php:184
 #: src/Forms/Templates.php:65
 msgid "Message"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:99
+#: src/Forms/SettingsSchema.php:109
 msgid "Hide the form after a successful submission"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:104
-#: templates/admin/entry.php:98
+#: src/Forms/SettingsSchema.php:114
+#: templates/admin/entry.php:99
 msgid "Page"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:109
+#: src/Forms/SettingsSchema.php:119
 msgid "URL"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:116
+#: src/Forms/SettingsSchema.php:126
 msgid "Notifications"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:121
+#: src/Forms/SettingsSchema.php:131
 msgid "Email notifications"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:122
+#: src/Forms/SettingsSchema.php:132
 msgid "Add notification"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:127
+#: src/Forms/SettingsSchema.php:137
 msgid "Enabled"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:132
+#: src/Forms/SettingsSchema.php:142
 msgid "For your reference only."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:136
+#: src/Forms/SettingsSchema.php:146
 #: templates/admin/email-tools.php:23
 msgid "Send to"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:137
+#: src/Forms/SettingsSchema.php:147
 msgid "Separate several addresses with commas. Use {field:ID} to email the visitor."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:142
+#: src/Forms/SettingsSchema.php:152
 msgid "CC"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:147
+#: src/Forms/SettingsSchema.php:157
 msgid "BCC"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:152
+#: src/Forms/SettingsSchema.php:162
 #: src/Forms/Templates.php:60
 #: templates/admin/email-tools.php:74
 msgid "Subject"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:157
+#: src/Forms/SettingsSchema.php:167
 msgid "From name"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:158
-#: src/Forms/SettingsSchema.php:164
+#: src/Forms/SettingsSchema.php:168
+#: src/Forms/SettingsSchema.php:174
 msgid "Leave empty to use the default from Settings."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:163
+#: src/Forms/SettingsSchema.php:173
 msgid "From email"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:168
+#: src/Forms/SettingsSchema.php:178
 msgid "Reply-to"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:169
+#: src/Forms/SettingsSchema.php:179
 msgid "Leave empty to reply to the first email address the visitor entered."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:181
+#: src/Forms/SettingsSchema.php:191
 msgid "Notification"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:195
+#: src/Forms/SettingsSchema.php:205
 #: src/Settings.php:352
 msgid "Spam protection"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:200
+#: src/Forms/SettingsSchema.php:210
 msgid "Honeypot"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:201
+#: src/Forms/SettingsSchema.php:211
 msgid "A hidden field that only bots fill in."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:205
+#: src/Forms/SettingsSchema.php:215
 msgid "Reject instant submissions"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:206
+#: src/Forms/SettingsSchema.php:216
 msgid "Rejects forms sent within two seconds of loading, which people cannot do."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:210
+#: src/Forms/SettingsSchema.php:220
 msgid "CAPTCHA"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:211
+#: src/Forms/SettingsSchema.php:221
 msgid "Uses the provider chosen in CraftRoq Forms › Settings › Spam protection."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:239
+#: src/Forms/SettingsSchema.php:249
 #: templates/admin/upgrade.php:15
 msgid "Scheduling & limits"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:242
+#: src/Forms/SettingsSchema.php:252
 msgid "Open and close the form on set dates, cap the number of entries and limit the form to logged-in users."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:245
+#: src/Forms/SettingsSchema.php:255
 #: templates/admin/upgrade.php:16
 msgid "Form styler"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:248
+#: src/Forms/SettingsSchema.php:258
 msgid "Pick colours, corner radius and button style without CSS, or add custom CSS to this form."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:251
+#: src/Forms/SettingsSchema.php:261
 #: templates/admin/upgrade.php:17
 msgid "Webhooks"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:254
+#: src/Forms/SettingsSchema.php:264
 msgid "Send every entry to Zapier, Make, n8n or your own app."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:257
+#: src/Forms/SettingsSchema.php:267
 msgid "Payments"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:260
+#: src/Forms/SettingsSchema.php:270
 msgid "Take payment for the order total with Stripe or PayPal, and send notifications only once the payment is complete."
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:263
+#: src/Forms/SettingsSchema.php:273
 #: templates/admin/upgrade.php:18
 msgid "Mailchimp & CRMs"
 msgstr ""
 
-#: src/Forms/SettingsSchema.php:266
+#: src/Forms/SettingsSchema.php:276
 #: templates/admin/upgrade.php:18
 msgid "Send contacts to Mailchimp, HubSpot or ActiveCampaign, and every entry to a Google Sheet."
 msgstr ""
@@ -1939,52 +2108,77 @@ msgstr ""
 msgid "Edit form"
 msgstr ""
 
-#: src/Frontend/Renderer.php:64
+#: src/Frontend/Renderer.php:65
 #: src/Submission/Handler.php:443
 msgid "This field is required."
 msgstr ""
 
-#: src/Frontend/Renderer.php:65
+#: src/Frontend/Renderer.php:66
 msgid "Something went wrong. Please try again."
 msgstr ""
 
-#: src/Frontend/Renderer.php:66
+#: src/Frontend/Renderer.php:67
 #: src/Submission/Handler.php:227
 #: src/Submission/Handler.php:242
 msgid "Please correct the highlighted fields."
 msgstr ""
 
 #. translators: 1: current step, 2: total steps
-#: src/Frontend/Renderer.php:70
+#: src/Frontend/Renderer.php:71
 #, php-format
 msgid "Step %1$d of %2$d"
 msgstr ""
 
 #. translators: %s: maximum file size
-#: src/Frontend/Renderer.php:72
+#: src/Frontend/Renderer.php:73
 #, php-format
 msgid "This file is larger than %s."
 msgstr ""
 
 #. translators: %d: maximum number of files
-#: src/Frontend/Renderer.php:74
+#: src/Frontend/Renderer.php:75
 #, php-format
 msgid "Please choose no more than %d files."
 msgstr ""
 
-#: src/Frontend/Renderer.php:75
+#: src/Frontend/Renderer.php:76
 msgid "This file type is not allowed."
 msgstr ""
 
-#: src/Frontend/Renderer.php:76
+#: src/Frontend/Renderer.php:77
 msgid "Remove file"
 msgstr ""
 
-#: src/Frontend/Renderer.php:129
+#: src/Frontend/Renderer.php:78
+#: assets/js/builder.js:2283
+msgid "Saving…"
+msgstr ""
+
+#: src/Frontend/Renderer.php:79
+msgid "Copy link"
+msgstr ""
+
+#: src/Frontend/Renderer.php:81
+msgid "Your private link"
+msgstr ""
+
+#: src/Frontend/Renderer.php:82
+msgid "Email me the link"
+msgstr ""
+
+#: src/Frontend/Renderer.php:83
+msgid "Your email address"
+msgstr ""
+
+#: src/Frontend/Renderer.php:84
+msgid "Send"
+msgstr ""
+
+#: src/Frontend/Renderer.php:137
 msgid "CraftRoq Forms: this form does not exist or is inactive."
 msgstr ""
 
-#: src/Frontend/Renderer.php:283
+#: src/Frontend/Renderer.php:291
 msgid "Leave this field empty"
 msgstr ""
 
@@ -2070,7 +2264,7 @@ msgid "CraftRoq Forms entries"
 msgstr ""
 
 #: src/Privacy/Privacy.php:90
-#: templates/admin/entry.php:85
+#: templates/admin/entry.php:86
 msgid "Submitted"
 msgstr ""
 
@@ -2080,6 +2274,10 @@ msgstr ""
 
 #: src/Privacy/Privacy.php:165
 msgid "When you submit a form on this site, we store the information you enter, the page you submitted it from and the time. Depending on our settings we also store your IP address and browser details to help prevent spam. Entries are kept until we delete them or, if set, for a limited number of days."
+msgstr ""
+
+#: src/Privacy/Privacy.php:166
+msgid "If you save a form to finish later, we keep your answers for up to 30 days, or until you send the form, so that you can come back to it with your private link. If you ask us to email you the link, we keep your email address with the saved answers."
 msgstr ""
 
 #: src/Rest/FormsController.php:119
@@ -2332,10 +2530,6 @@ msgstr ""
 msgid "Your submission looks automated. Please try again."
 msgstr ""
 
-#: src/Submission/Handler.php:156
-msgid "This form is not available."
-msgstr ""
-
 #: src/Submission/Handler.php:338
 msgid "Your submission could not be processed. Please try again."
 msgstr ""
@@ -2427,11 +2621,6 @@ msgstr ""
 msgid "Export CSV"
 msgstr ""
 
-#: templates/admin/entries.php:69
-#: assets/js/builder.js:1386
-msgid "All forms"
-msgstr ""
-
 #: templates/admin/entries.php:74
 msgid "Filter"
 msgstr ""
@@ -2440,36 +2629,72 @@ msgstr ""
 msgid "Search entries"
 msgstr ""
 
-#: templates/admin/entry.php:38
+#: templates/admin/entry.php:39
 msgid "Newer entry"
 msgstr ""
 
-#: templates/admin/entry.php:38
+#: templates/admin/entry.php:39
 msgid "Older entry"
 msgstr ""
 
-#: templates/admin/entry.php:49
+#: templates/admin/entry.php:50
 msgid "Print"
 msgstr ""
 
-#: templates/admin/entry.php:69
+#: templates/admin/entry.php:70
 msgid "Empty"
 msgstr ""
 
-#: templates/admin/entry.php:82
+#: templates/admin/entry.php:83
 msgid "Details"
 msgstr ""
 
-#: templates/admin/entry.php:87
+#: templates/admin/entry.php:88
 msgid "User"
 msgstr ""
 
-#: templates/admin/entry.php:91
+#: templates/admin/entry.php:92
 msgid "Guest"
 msgstr ""
 
-#: templates/admin/entry.php:101
+#: templates/admin/entry.php:102
 msgid "Browser"
+msgstr ""
+
+#: templates/admin/entry.php:122
+msgid "Notes"
+msgstr ""
+
+#: templates/admin/entry.php:124
+msgid "Only people who manage forms can see notes. Use them to track follow-ups."
+msgstr ""
+
+#. translators: 1: user name, 2: date and time
+#: templates/admin/entry.php:136
+#, php-format
+msgid "%1$s, %2$s"
+msgstr ""
+
+#: templates/admin/entry.php:137
+msgid "Deleted user"
+msgstr ""
+
+#: templates/admin/entry.php:142
+#: assets/js/builder.js:934
+#: assets/js/builder.js:935
+msgid "Delete"
+msgstr ""
+
+#: templates/admin/entry.php:152
+msgid "Add a note"
+msgstr ""
+
+#: templates/admin/entry.php:153
+msgid "Add a note…"
+msgstr ""
+
+#: templates/admin/entry.php:154
+msgid "Add note"
 msgstr ""
 
 #: templates/admin/forms.php:17
@@ -2804,11 +3029,6 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: assets/js/builder.js:934
-#: assets/js/builder.js:935
-msgid "Delete"
-msgstr ""
-
 #: assets/js/builder.js:943
 msgid "Item deleted"
 msgstr ""
@@ -3080,14 +3300,6 @@ msgstr ""
 
 #: assets/js/builder.js:2278
 msgid "Saving"
-msgstr ""
-
-#: assets/js/builder.js:2278
-msgid "Saved"
-msgstr ""
-
-#: assets/js/builder.js:2283
-msgid "Saving…"
 msgstr ""
 
 #: assets/js/builder.js:2283

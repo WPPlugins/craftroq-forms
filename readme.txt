@@ -1,14 +1,14 @@
 === CraftRoq Forms ===
 Contributors: craftroq
-Tags: contact form, form builder, smtp, calculator, survey
+Tags: form builder, contact form, order form, calculator, multi step form
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Drag and drop form builder: contact forms, surveys and order forms with 25 free field types, calculations, entries, SMTP and spam protection.
+Free drag and drop form builder for contact, order, quote and multi-step forms, with calculations, entries and SMTP. No field type is locked.
 
 == Description ==
 
@@ -16,7 +16,7 @@ Drag and drop form builder: contact forms, surveys and order forms with 25 free 
 
 Pick a template or start blank, drag in the fields you need, and add the form to a page with a block or a shortcode. Every submission is saved as an entry and emailed to whoever should see it.
 
-> **Need online payments, conditional logic or integrations?** [CraftRoq Forms Pro](https://www.craftroq.com/product/craftroq-forms-pro/) is an add-on that brings Stripe and PayPal payments, show-and-hide rules, a form styler, webhooks, Mailchimp, HubSpot, ActiveCampaign and Google Sheets to the forms you build here. Everything on this page stays free.
+> Need payments, conditional logic or integrations? [CraftRoq Forms Pro](https://www.craftroq.com/product/craftroq-forms-pro/) adds them. Everything on this page stays free.
 
 = Up and running in three steps =
 
@@ -76,6 +76,8 @@ Product and total fields work without taking payment, which suits quotes, bookin
 
 * Every submission is saved and listed with search, unread, starred and trash views.
 * Open an entry to read it in full, star it, mark it unread, print it or move to the next one.
+* Add private notes to an entry to keep track of follow-ups.
+* A dashboard widget shows the week's entries, unread entries and the latest submissions.
 * Bulk actions and CSV export, with a form's fields as columns.
 * An unread count in the admin menu, so new entries are not missed.
 * Turn storage off for a form if you only want the email.
@@ -143,6 +145,10 @@ Many hosts block or spam-filter mail sent from PHP. Go to CraftRoq Forms › Set
 = Can I build a multi-step form? =
 
 Yes. Add a Page break field wherever a new step should start, or use the "Multi-step registration" template. Visitors see a progress bar or step titles, and each step is checked before the next one opens.
+
+= Can visitors save a long form and finish it later? =
+
+Yes. Turn on "Let visitors save and continue later" in the form's General settings. Visitors get a private link, which they can also have emailed to them, and their answers are filled back in when they return. Links work for 30 days. Files and signatures are not saved and need adding again.
 
 = Can visitors upload files? =
 
@@ -246,5 +252,16 @@ If you enter another SMTP server, that provider's own terms and privacy policy a
 
 == Changelog ==
 
+= 1.1.0 =
+* New: Save and continue later. Visitors can save a form and come back to it with a private link, which they can have emailed to them.
+* New: Private notes on entries.
+* New: A CraftRoq Forms widget on the WordPress dashboard.
+* New: A one-time request for a review after a week and ten entries. It can be put off or dismissed.
+
 = 1.0.0 =
 * First release.
+
+== Upgrade Notice ==
+
+= 1.1.0 =
+Adds save and continue later, entry notes and a dashboard widget.

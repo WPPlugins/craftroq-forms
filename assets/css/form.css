@@ -1232,6 +1232,114 @@
 	margin-top: var(--crforms-gap);
 }
 
+/* ---------- Save and continue later ---------- */
+.crforms-save-wrap {
+	margin-top: 12px;
+}
+
+.crforms-save-wrap[hidden],
+.crforms-save-panel[hidden] {
+	display: none;
+}
+
+.crforms-wrap .crforms-save-later {
+	padding: 4px 0;
+	font: inherit;
+	font-size: 0.9375em;
+	color: var(--crforms-primary);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.crforms-wrap .crforms-save-later:hover {
+	color: var(--crforms-primary-hover);
+}
+
+.crforms-wrap .crforms-save-later[disabled] {
+	opacity: 0.6;
+	cursor: progress;
+}
+
+.crforms-save-panel {
+	display: grid;
+	gap: 12px;
+	margin-top: 12px;
+	padding: 16px;
+	border: 1px solid var(--crforms-border);
+	border-radius: var(--crforms-radius);
+	background: color-mix(in srgb, var(--crforms-primary) 4%, var(--crforms-input-bg));
+}
+
+.crforms-save-panel__message,
+.crforms-save-panel__status {
+	margin: 0;
+}
+
+.crforms-save-panel__status:empty {
+	display: none;
+}
+
+.crforms-save-panel__status.is-error {
+	color: var(--crforms-error);
+}
+
+.crforms-save-panel__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+.crforms-save-panel__label {
+	flex-basis: 100%;
+	font-weight: 600;
+}
+
+.crforms-save-panel__email-wrap {
+	display: flex;
+	flex: 1 1 100%;
+	gap: 8px;
+}
+
+.crforms-wrap .crforms-save-panel__link,
+.crforms-wrap .crforms-save-panel__email {
+	flex: 1 1 220px;
+	min-width: 0;
+	min-height: 42px;
+	padding: 8px 12px;
+	font: inherit;
+	font-size: 0.9375em;
+	color: var(--crforms-input-text);
+	background: var(--crforms-input-bg);
+	border: 1px solid var(--crforms-border);
+	border-radius: calc(var(--crforms-radius) - 2px);
+}
+
+.crforms-wrap .crforms-save-panel__button {
+	min-height: 42px;
+	padding: 8px 16px;
+	font: inherit;
+	font-size: 0.9375em;
+	font-weight: 600;
+	color: var(--crforms-primary);
+	background: var(--crforms-input-bg);
+	border: 1px solid var(--crforms-primary);
+	border-radius: calc(var(--crforms-radius) - 2px);
+	cursor: pointer;
+}
+
+.crforms-wrap .crforms-save-panel__button:hover {
+	background: var(--crforms-primary-soft);
+}
+
+.crforms-wrap .crforms-save-panel__button[disabled] {
+	opacity: 0.6;
+	cursor: default;
+}
+
 .crforms-wrap .crforms-submit {
 	position: relative;
 	display: inline-flex;

@@ -1,0 +1,90 @@
+/* The CraftRoq Forms widget on the WordPress dashboard. */
+#crforms_dashboard .inside {
+	margin: 0;
+	padding: 12px;
+}
+
+.crforms-dash__stats {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+.crforms-dash__stat {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 10px 12px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	color: #1d2327;
+	text-decoration: none;
+}
+
+.crforms-dash__stat:hover,
+.crforms-dash__stat:focus {
+	border-color: #2271b1;
+	color: #1d2327;
+}
+
+.crforms-dash__num {
+	font-size: 22px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.crforms-dash__stat.is-unread .crforms-dash__num {
+	color: #b32d2e;
+}
+
+.crforms-dash__label {
+	color: #646970;
+	font-size: 12px;
+}
+
+#crforms_dashboard .crforms-dash__heading {
+	margin: 16px 0 6px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.crforms-dash__forms,
+.crforms-dash__latest {
+	margin: 0;
+}
+
+.crforms-dash__forms li {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	margin: 0;
+	padding: 5px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.crforms-dash__count {
+	color: #646970;
+	font-variant-numeric: tabular-nums;
+}
+
+.crforms-dash__latest li {
+	margin: 0;
+	padding: 5px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.crforms-dash__latest li.is-unread a {
+	font-weight: 600;
+}
+
+.crforms-dash__meta {
+	color: #646970;
+}
+
+.crforms-dash__empty {
+	color: #646970;
+}
+
+#crforms_dashboard .crforms-dash__footer {
+	margin: 12px 0 0;
+}

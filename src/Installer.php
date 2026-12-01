@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Installer {
 
-	public const DB_VERSION = '1';
+	public const DB_VERSION = '2';
 	public const OPTION     = 'crforms_db_version';
 
 	/**
@@ -80,10 +80,28 @@ final class Installer {
 				PRIMARY KEY  (meta_id),
 				KEY crforms_entry_id (crforms_entry_id),
 				KEY meta_key (meta_key(191))
+			) $charset;
+			CREATE TABLE {$prefix}crforms_drafts (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				form_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				token_hash char(64) NOT NULL DEFAULT '',
+				data longtext NOT NULL,
+				email varchar(100) NOT NULL DEFAULT '',
+				emails_sent tinyint(3) unsigned NOT NULL DEFAULT 0,
+				page_url text NOT NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				expires_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY token_hash (token_hash),
+				KEY form_id (form_id),
+				KEY email (email),
+				KEY expires_at (expires_at)
 			) $charset;"
 		);
 
 		update_option( self::OPTION, self::DB_VERSION );
+		add_option( Admin\ReviewNotice::INSTALLED_OPTION, time(), '', false );
 	}
 
 	/**
@@ -92,13 +110,15 @@ final class Installer {
 	public function uninstall(): void {
 		$wpdb = $this->wpdb;
 
-		foreach ( array( 'crforms_entrymeta', 'crforms_entries', 'crforms_forms' ) as $table ) {
+		foreach ( array( 'crforms_drafts', 'crforms_entrymeta', 'crforms_entries', 'crforms_forms' ) as $table ) {
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) );
 		}
 
 		delete_option( self::OPTION );
 		delete_option( Settings::OPTION );
 		delete_option( Notifications\Smtp::LOG_OPTION );
+		delete_option( Admin\ReviewNotice::INSTALLED_OPTION );
+		delete_metadata( 'user', 0, Admin\ReviewNotice::USER_META, '', true );
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s', $wpdb->options, $wpdb->esc_like( '_transient_crforms_' ) . '%', $wpdb->esc_like( '_transient_timeout_crforms_' ) . '%' ) );
 		wp_clear_scheduled_hook( Entries\Retention::HOOK );
 

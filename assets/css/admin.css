@@ -1533,8 +1533,56 @@ tr:hover .crf-avatar {
 	align-items: center;
 }
 
+/* Private notes on the entry screen. */
+.crforms-notes__empty {
+	margin: 0 0 12px;
+	color: var(--crf-muted);
+}
+
+.crforms-notes__list {
+	margin: 0 0 12px;
+	padding: 0;
+	list-style: none;
+}
+
+.crforms-note {
+	margin: 0;
+	padding: 10px 0;
+	border-bottom: 1px dashed #eef1f6;
+}
+
+.crforms-note__text {
+	color: var(--crf-text);
+	word-break: break-word;
+}
+
+.crforms-note__text p {
+	margin: 0 0 6px;
+}
+
+.crforms-note__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	justify-content: space-between;
+	color: var(--crf-muted);
+	font-size: 12px;
+}
+
+.crforms-note__delete {
+	color: var(--crf-danger);
+}
+
+.crforms-notes__form textarea {
+	display: block;
+	width: 100%;
+	margin-bottom: 8px;
+	border-color: var(--crf-border-strong);
+	border-radius: var(--crf-radius-sm);
+}
+
 @media print {
-	#adminmenumain, #wpadminbar, .crforms-header, .crf-page-head__actions, .crforms-entry__actions, #wpfooter, .crf-back { display: none !important; }
+	#adminmenumain, #wpadminbar, .crforms-header, .crf-page-head__actions, .crforms-entry__actions, .crforms-notes__form, .crforms-note__delete, #wpfooter, .crf-back { display: none !important; }
 	#wpcontent { margin-left: 0 !important; }
 	.crforms-entry { grid-template-columns: 1fr; }
 }

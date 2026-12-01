@@ -20,6 +20,7 @@ defined( 'ABSPATH' ) || exit;
 final class EntryRepository {
 
 	public const META_TYPE = 'crforms_entry';
+	public const NOTE_KEY  = '_crforms_note';
 
 	private string $table;
 
@@ -159,11 +160,14 @@ final class EntryRepository {
 	/**
 	 * Entry counts per form, excluding the trash.
 	 *
+	 * @param string $after Only entries created on or after this MySQL datetime (GMT), or '' for all.
 	 * @return array<int, int> Counts keyed by form ID.
 	 */
-	public function counts_by_form(): array {
+	public function counts_by_form( string $after = '' ): array {
 		$wpdb   = $this->wpdb;
-		$rows   = (array) $wpdb->get_results( $wpdb->prepare( "SELECT form_id, COUNT(*) AS total FROM %i WHERE status <> 'trash' GROUP BY form_id", $this->table ), ARRAY_A );
+		$rows   = '' === $after
+			? (array) $wpdb->get_results( $wpdb->prepare( "SELECT form_id, COUNT(*) AS total FROM %i WHERE status <> 'trash' GROUP BY form_id", $this->table ), ARRAY_A )
+			: (array) $wpdb->get_results( $wpdb->prepare( "SELECT form_id, COUNT(*) AS total FROM %i WHERE status <> 'trash' AND created_at >= %s GROUP BY form_id", $this->table, $after ), ARRAY_A );
 		$counts = array();
 
 		foreach ( $rows as $row ) {
@@ -293,6 +297,72 @@ final class EntryRepository {
 	 */
 	public function update_meta( int $entry_id, string $key, mixed $value ): void {
 		update_metadata( self::META_TYPE, $entry_id, $key, $value );
+	}
+
+	/**
+	 * Adds a private note to an entry.
+	 *
+	 * @param int    $entry_id Entry ID.
+	 * @param string $text     Note text, already sanitised.
+	 * @param int    $user_id  Author.
+	 * @return int Meta ID of the note, or 0 on failure.
+	 */
+	public function add_note( int $entry_id, string $text, int $user_id ): int {
+		$id = add_metadata(
+			self::META_TYPE,
+			$entry_id,
+			self::NOTE_KEY,
+			array(
+				'user_id' => $user_id,
+				'time'    => time(),
+				'text'    => $text,
+			)
+		);
+
+		return $id ? (int) $id : 0;
+	}
+
+	/**
+	 * Notes of an entry, oldest first.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return array<int, array{id: int, user_id: int, time: int, text: string}>
+	 */
+	public function notes( int $entry_id ): array {
+		$wpdb  = $this->wpdb;
+		$rows  = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT meta_id, meta_value FROM %i WHERE crforms_entry_id = %d AND meta_key = %s ORDER BY meta_id ASC', $wpdb->prefix . 'crforms_entrymeta', $entry_id, self::NOTE_KEY ), ARRAY_A );
+		$notes = array();
+
+		foreach ( $rows as $row ) {
+			$note = maybe_unserialize( (string) $row['meta_value'] );
+			if ( ! is_array( $note ) ) {
+				continue;
+			}
+			$notes[] = array(
+				'id'      => (int) $row['meta_id'],
+				'user_id' => (int) ( $note['user_id'] ?? 0 ),
+				'time'    => (int) ( $note['time'] ?? 0 ),
+				'text'    => (string) ( $note['text'] ?? '' ),
+			);
+		}
+
+		return $notes;
+	}
+
+	/**
+	 * Deletes one note of an entry.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @param int $note_id  Meta ID of the note.
+	 */
+	public function delete_note( int $entry_id, int $note_id ): bool {
+		$meta = get_metadata_by_mid( self::META_TYPE, $note_id );
+
+		if ( ! $meta || self::NOTE_KEY !== $meta->meta_key || $entry_id !== (int) $meta->crforms_entry_id ) {
+			return false;
+		}
+
+		return delete_metadata_by_mid( self::META_TYPE, $note_id );
 	}
 
 	/**

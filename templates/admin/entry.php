@@ -19,6 +19,7 @@ $crforms_here      = $entry->admin_url();
 $crforms_user      = $entry->user_id ? get_userdata( $entry->user_id ) : false;
 $crforms_neighbors = $plugin->entries()->neighbors( $entry );
 $crforms_path      = '' !== $entry->source_url ? (string) wp_parse_url( $entry->source_url, PHP_URL_PATH ) : '';
+$crforms_notes     = $plugin->entries()->notes( $entry->id );
 ?>
 <div class="wrap crf-page">
 	<a class="crf-back" href="<?php echo esc_url( $crforms_list ); ?>"><?php echo wp_kses( Icons::svg( 'arrow-left', 16 ), Icons::allowed_html() ); ?><?php echo esc_html( $form ? $form->title : __( 'Entries', 'craftroq-forms' ) ); ?></a>
@@ -115,6 +116,43 @@ $crforms_path      = '' !== $entry->source_url ? (string) wp_parse_url( $entry->
 						<a class="crf-btn crf-btn--danger crf-btn--sm" href="<?php echo esc_url( Actions::entry_action_url( 'trash', $entry->id ) ); ?>"><?php echo wp_kses( Icons::svg( 'trash', 15 ), Icons::allowed_html() ); ?><?php esc_html_e( 'Trash', 'craftroq-forms' ); ?></a>
 					<?php endif; ?>
 				</div>
+			</div>
+
+			<div class="crf-card crforms-notes" id="crforms-notes">
+				<h2 class="crf-card__title"><?php esc_html_e( 'Notes', 'craftroq-forms' ); ?></h2>
+				<?php if ( array() === $crforms_notes ) : ?>
+					<p class="crforms-notes__empty"><?php esc_html_e( 'Only people who manage forms can see notes. Use them to track follow-ups.', 'craftroq-forms' ); ?></p>
+				<?php else : ?>
+					<ol class="crforms-notes__list">
+						<?php foreach ( $crforms_notes as $crforms_note ) : ?>
+							<?php $crforms_author = $crforms_note['user_id'] ? get_userdata( $crforms_note['user_id'] ) : false; ?>
+							<li class="crforms-note">
+								<div class="crforms-note__text"><?php echo wp_kses_post( wpautop( esc_html( $crforms_note['text'] ) ) ); ?></div>
+								<div class="crforms-note__meta">
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: 1: user name, 2: date and time */
+											__( '%1$s, %2$s', 'craftroq-forms' ),
+											$crforms_author ? $crforms_author->display_name : __( 'Deleted user', 'craftroq-forms' ),
+											wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $crforms_note['time'] )
+										)
+									);
+									?>
+									<a class="crforms-note__delete crforms-confirm" href="<?php echo esc_url( Actions::delete_note_url( $entry->id, $crforms_note['id'] ) ); ?>"><?php esc_html_e( 'Delete', 'craftroq-forms' ); ?></a>
+								</div>
+							</li>
+						<?php endforeach; ?>
+					</ol>
+				<?php endif; ?>
+				<form class="crforms-notes__form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="crforms_add_note">
+					<input type="hidden" name="entry_id" value="<?php echo esc_attr( (string) $entry->id ); ?>">
+					<?php wp_nonce_field( 'crforms_add_note_' . $entry->id ); ?>
+					<label class="screen-reader-text" for="crforms-note"><?php esc_html_e( 'Add a note', 'craftroq-forms' ); ?></label>
+					<textarea id="crforms-note" name="note" rows="3" maxlength="5000" required placeholder="<?php esc_attr_e( 'Add a note…', 'craftroq-forms' ); ?>"></textarea>
+					<button type="submit" class="crf-btn crf-btn--secondary crf-btn--sm"><?php esc_html_e( 'Add note', 'craftroq-forms' ); ?></button>
+				</form>
 			</div>
 
 			<?php
